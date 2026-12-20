@@ -80,6 +80,7 @@
   .tab{background:var(--panel2); border:1px solid #33333d; color:var(--muted); padding:8px 16px; border-radius:20px; cursor:pointer; font-size:14px; font-weight:600;}
   .tab.active{background:var(--red); border-color:var(--red); color:#fff;}
   .shop-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px;}
+  .shop-grid[hidden]{display:none;}
   .item{background:var(--panel2); border:1px solid #2c2c35; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px;}
   .item h3{font-size:15px;}
   .item .desc{font-size:12.5px; color:var(--muted); flex-grow:1;}
@@ -166,6 +167,7 @@
       <button class="btn btn-red" id="gamesBtn" onclick="openGames()">🎯 Испытание дня</button>
       <button class="btn btn-gold" onclick="copySite()">📤 Поделиться сайтом</button>
     </div>
+    <div id="bonusLine" style="margin-top:10px; text-align:center; font-size:14px;"></div>
   </div>
 
   <!-- спасение серии -->
@@ -277,8 +279,8 @@ const SKINS = [
 
 const BOOSTS = [
   {id:'x2',      name:'×2 награда',        price:400,  days:3, desc:'Удваивает награду дня на 3 дня.'},
-  {id:'plus5',   name:'+5 монет в день',   price:600,  days:7, desc:'К каждой награде дня +5 монет целую неделю.'},
-  {id:'instant', name:'Мгновенный день',   price:250,  days:0, desc:'Сразу забрать награду завтрашнего дня. Серия идёт как обычно.'},
+  {id:'bonus90', name:'Бонус +90 монет', price:400,  days:0, desc:'Сразу +90 монет на баланс — без таймеров и ожиданий.'},
+  {id:'instant', name:'Мгновенный день',   price:75,   days:0, desc:'Сразу забрать награду завтрашнего дня. Серия идёт как обычно.'},
 ];
 
 const RESCUE_PRICE = 50;
@@ -365,7 +367,6 @@ function tierOf(lvl){ return TIERS.find(t => lvl>=t.min && lvl<=t.max).name; }
 function currentRewardPreview(streak){
   let r = baseReward(streak) * levelBonus();
   if(S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until) >= 0) r *= 2;
-  if(S.activeBoost && S.activeBoost.id==='plus5' && daysBetween(todayStr(), S.activeBoost.until) >= 0) r += 5;
   r = Math.round(r);
   if(S.dayBonus && S.dayBonus.date===todayStr()) r += S.dayBonus.amount;
   return r;
@@ -383,6 +384,8 @@ function norm(){
   if(S.smiley===undefined) S.smiley=null;
   if(S.theme===undefined) S.theme=null;
   if(S.games===undefined) S.games=null;
+  if(S.timeBonusEnd===undefined) S.timeBonusEnd=null;
+  if(S.timeBonusDate===undefined) S.timeBonusDate=null;
 }
 
 /* ---------- рендер ---------- */
@@ -411,6 +414,7 @@ function render(){
   const gg = gamesState();
   const gDone = (gg.coin?1:0)+(gg.guess?1:0)+(gg.color?1:0);
   $('gamesBtn').textContent = gDone===3 ? '🎯 Испытания дня: 3/3 ✓' : `🎯 Испытание дня · ${gDone}/3`;
+  updateBonusTimer();
 
   const claimedToday = S.lastClaim === todayStr();
   const gap = S.lastClaim ? daysBetween(S.lastClaim, todayStr()) : 999;
@@ -497,7 +501,7 @@ function renderShop(){
   // бусты
   $('tab-boosts').innerHTML = BOOSTS.map(b=>{
     const active = S.activeBoost && S.activeBoost.id===b.id && (b.days===0 || daysBetween(todayStr(), S.activeBoost.until)>=0);
-    const blocked = S.activeBoost && (S.activeBoost.id==='x2'||S.activeBoost.id==='plus5') && daysBetween(todayStr(), S.activeBoost.until)>=0;
+    const blocked = S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0;
     const instantUsedToday = b.id==='instant' && S.instantUsedDate===todayStr();
     let action;
     if(active) action = `<span class="boost-note">Активен ${b.days?`до ${S.activeBoost.until}`:'✓'}</span>`;
@@ -525,7 +529,7 @@ function renderShop(){
   const bonusUsed = S.dayBonus && S.dayBonus.date===todayStr();
   const smileyActive = S.smiley && S.smiley.until > Date.now();
   const expCapped = (S.lvlProgress||0) >= 99;
-  const boostActiveNow = S.activeBoost && (S.activeBoost.id==='x2'||S.activeBoost.id==='plus5') && daysBetween(todayStr(), S.activeBoost.until)>=0;
+  const boostActiveNow = S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0;
   $('tab-misc').innerHTML = `
     <div class="item"><h3>🎰 Ежедневный спин</h3>
       <div class="desc">Рулетка раз в день: случайный скин (дубликат продаём за 10 монет) или ×2 награда на сегодня.</div>
@@ -550,7 +554,7 @@ function renderShop(){
     <div class="item"><h3>💬 Фразы-приветствия</h3><div class="desc">При каждом входе сайт здоровается с вами персонально.</div><div class="price">${GREET_PRICE} монет</div>${S.greetOwned?'<span class="owned">Куплено ✓</span>':`<button class="btn btn-gold" ${S.coins<GREET_PRICE?'disabled':''} onclick="buyGreet()">Купить</button>`}</div>
     <div class="item"><h3>📈 Опыт: +1% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 1%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP1_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP1_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(1,${EXP1_PRICE})">Купить</button></div>
     <div class="item"><h3>📈 Опыт: +5% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 5%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP5_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP5_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(5,${EXP5_PRICE})">Купить</button></div>
-    <div class="item"><h3>🔄 Сброс активного буста</h3><div class="desc">Обнуляет таймер активного буста (×2 или +5), чтобы сразу взять другой.</div><div class="price">${RESETBOOST_PRICE} монет</div>${boostActiveNow?`<button class="btn btn-gold" ${S.coins<RESETBOOST_PRICE?'disabled':''} onclick="resetBoost()">Сбросить</button>`:'<span class="boost-note">Нет активного буста</span>'}</div>`;
+    <div class="item"><h3>🔄 Сброс активного буста</h3><div class="desc">Обнуляет таймер активного буста (×2), чтобы сразу взять другой.</div><div class="price">${RESETBOOST_PRICE} монет</div>${boostActiveNow?`<button class="btn btn-gold" ${S.coins<RESETBOOST_PRICE?'disabled':''} onclick="resetBoost()">Сбросить</button>`:'<span class="boost-note">Нет активного буста</span>'}</div>`;
 }
 
 /* ---------- действия ---------- */
@@ -574,9 +578,8 @@ function claim(){
   let base = baseReward(S.streak);
   let r = base * levelBonus();
   let boostNote = '';
-  if(S.activeBoost && (S.activeBoost.id==='x2'||S.activeBoost.id==='plus5') && daysBetween(todayStr(), S.activeBoost.until)>=0){
-    if(S.activeBoost.id==='x2') r*=2;
-    if(S.activeBoost.id==='plus5') r+=5;
+  if(S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0){
+    r*=2;
   }
   r = Math.round(r);
   let bonusNote='';
@@ -614,7 +617,7 @@ function equipSkin(id){ S.skin=id; save(); render(); }
 function buyBoost(id){
   const b = BOOSTS.find(x=>x.id===id);
   if(!b || S.coins < b.price) return;
-  const otherActive = S.activeBoost && (S.activeBoost.id==='x2'||S.activeBoost.id==='plus5') && daysBetween(todayStr(), S.activeBoost.until)>=0;
+  const otherActive = S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0;
   if(otherActive) { toast('Сначала дождитесь окончания активного буста.'); return; }
   if(id==='instant' && S.instantUsedDate===todayStr()) return;
   if(id==='instant'){
@@ -626,6 +629,12 @@ function buyBoost(id){
     if((S.bestCycle||0)<nextCD) S.bestCycle=nextCD;
     save(); render(); flyCoinText('+'+r);
     toast(`⏩ Мгновенный день: +${r} монет завтрашней награды! Серия не изменилась.`);
+    return;
+  }
+  if(id==='bonus90'){
+    S.coins -= b.price;
+    S.coins += 90; save(); render(); flyCoinText('+90');
+    toast('💰 Бонус зачислен: +90 монет!');
     return;
   }
   S.coins -= b.price;
@@ -957,8 +966,37 @@ if(FB_ENABLED){
   firebase.auth().onAuthStateChanged(function(u){ if(u && !fbUid) loginFirestore(u); });
 }
 
+/* ---------- бонус за время на сайте ---------- */
+function updateBonusTimer(){
+  if(!S || $('app').hidden) return;
+  const el=$('bonusLine'); if(!el) return;
+  if(S.timeBonusDate===todayStr()){
+    el.innerHTML = '⏱ Бонус за время на сайте уже забран сегодня — приходите завтра!';
+    return;
+  }
+  if(!S.timeBonusEnd){ S.timeBonusEnd = Date.now()+120000; save(); }
+  const rem = S.timeBonusEnd - Date.now();
+  if(rem > 0){
+    const s = Math.ceil(rem/1000);
+    const m = Math.floor(s/60), ss = s%60;
+    el.innerHTML = `⏱ Бонус за время на сайте: забрать через <b>${m}:${String(ss).padStart(2,'0')}</b>`;
+  } else {
+    el.innerHTML = `<button class="btn btn-gold" onclick="claimTimeBonus()">🎁 Забрать +20 🪙 за время на сайте</button>`;
+  }
+}
+function claimTimeBonus(){
+  if(!S.timeBonusEnd || Date.now() < S.timeBonusEnd) return;
+  S.coins += 20;
+  S.timeBonusDate = todayStr();
+  S.timeBonusEnd = null;
+  save(); render();
+  flyCoinText('+20');
+  toast('⏱ Бонус времени: +20 монет! Завтра будет новый.');
+}
+
 load();
 if(S && S.name) render();
+setInterval(updateBonusTimer, 1000);
 </script>
 </body>
 </html>
