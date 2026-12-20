@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>REDcoin — ежедневный кликер</title>
 <link rel="icon" type="image/png" href="favicon.png">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <style>
   :root{
     --red:#e01931; --red-dark:#a00f22; --gold:#f7c948; --gold-dark:#b8860b;
@@ -122,11 +125,11 @@
 <div id="loginScreen" style="max-width:420px; margin:12vh auto; text-align:center; padding:0 16px;">
   <div style="font-size:64px; font-weight:900;"><span style="color:var(--red)">RED</span><span style="color:var(--gold)">coin</span></div>
   <p style="color:var(--muted); margin:14px 0 30px;">Кликай монетку каждый день, копи серию, качай уровни и открывай скины. Вход занимает 5 секунд.</p>
-  <button class="gbtn" onclick="openLoginModal()" style="margin:0 auto;">
+  <button class="gbtn" onclick="handleGoogleLogin()" style="margin:0 auto;">
     <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.4 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.6-11.3-8.4l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 40.4 44 35 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
     Войти через Google
   </button>
-  <p style="color:var(--muted); font-size:12px; margin-top:14px;">Демо-режим: данные хранятся локально в вашем браузере.<br>Для реального входа подключите Google OAuth (см. комментарий в коде, блок «GOOGLE AUTH»).<br><br><a href="https://итд.com/@RED_official" target="_blank" rel="noopener" style="color:var(--red); font-weight:600;">Канал RED_official →</a></p>
+  <p style="color:var(--muted); font-size:12px; margin-top:14px;" id="loginHint">Демо-режим: данные хранятся локально в вашем браузере.<br>Для реального входа подключите Google OAuth (см. комментарий в коде, блок «GOOGLE AUTH»).<br><br><a href="https://итд.com/@RED_official" target="_blank" rel="noopener" style="color:var(--red); font-weight:600;">Канал RED_official →</a></p>
 </div>
 
 <!-- ПРИЛОЖЕНИЕ -->
@@ -233,6 +236,25 @@ const BOOSTS = [
 
 const RESCUE_PRICE = 50;
 
+/* ==== НАСТРОЙКА НАСТОЯЩЕГО ВХОДА (Firebase) =========================
+   1. Зайдите на console.firebase.google.com → «Добавить проект».
+   2. В проекте: Build → Authentication → Get started → Google → включить → Save.
+   3. Authentication → Settings → Authorized domains → Add domain →
+      введите: redcoin-official.github.io
+   4. Build → Firestore Database → Create database → сервер по умолчанию → Start.
+   5. Настройки проекта (шестерёнка) → Your apps → </> Web app → зарегистрируйте
+      и скопируйте значения ниже:
+*/
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDBUMPjZuYCvCDl9xWdJJc_vbOGvQwT1es",
+  authDomain: "redcoin-7c9c4.firebaseapp.com",
+  projectId: "redcoin-7c9c4",
+  appId: "1:481200269216:web:deb08495b60500040ea6c5"
+};
+const FB_ENABLED = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.length > 10);
+let fbUid = null, fbTimer = null;
+if (FB_ENABLED) { try { firebase.initializeApp(FIREBASE_CONFIG); } catch(e){ console.warn(e); } }
+
 let S = null; // состояние
 
 function todayStr(d = new Date()){
@@ -247,7 +269,16 @@ function yesterdayStr(){ const d=new Date(); d.setDate(d.getDate()-1); return to
 function load(){
   try{ S = JSON.parse(localStorage.getItem('redcoin_save_v1')); }catch(e){ S=null; }
 }
-function save(){ localStorage.setItem('redcoin_save_v1', JSON.stringify(S)); }
+function save(){
+  localStorage.setItem('redcoin_save_v1', JSON.stringify(S));
+  if(FB_ENABLED && fbUid){
+    clearTimeout(fbTimer);
+    fbTimer = setTimeout(function(){
+      firebase.firestore().collection('users').doc(fbUid).set(S, {merge:true})
+        .catch(function(e){ console.warn('save error', e); });
+    }, 600);
+  }
+}
 
 function cycleDay(streak){ return ((streak-1) % 100) + 1; }
 function baseReward(streak){
@@ -511,6 +542,58 @@ function doLogin(){
 $('nameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
 
 /* ---------- старт ---------- */
+async function handleGoogleLogin(){
+  if(!FB_ENABLED){ openLoginModal(); return; }
+  try{
+    const res = await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    if(res && res.user) await loginFirestore(res.user);
+  }catch(e){
+    if(e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')){
+      try{ await firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider()); }catch(e2){ toast('Ошибка входа: ' + (e2.code||e2.message)); }
+    } else if(e && e.code === 'auth/unauthorized-domain'){
+      toast('Домен не добавлен в Firebase Authentication → Authorized domains');
+    } else {
+      toast('Ошибка входа: ' + ((e && e.code) || 'попробуйте ещё раз'));
+    }
+  }
+}
+
+async function loginFirestore(user){
+  try{
+    fbUid = user.uid;
+    const db = firebase.firestore();
+    const snap = await db.collection('users').doc(user.uid).get();
+    const remote = snap.exists ? snap.data() : null;
+    let local = null;
+    try{ local = JSON.parse(localStorage.getItem('redcoin_save_v1')||'null'); }catch(e){}
+    let chosen = null;
+    if(remote && local){
+      const score = function(p){ return (p.coins||0) + (p.level||0)*1000 + (p.streak||0)*5; };
+      chosen = score(local) > score(remote) ? local : remote;
+    } else {
+      chosen = remote || local;
+    }
+    if(!chosen){
+      chosen = { name:user.displayName||'Игрок', coins:0, level:1, streak:0, bestCycle:0,
+                 lastClaim:null, skin:'gold', skins:['gold'], activeBoost:null, instantUsedDate:null };
+    }
+    S = chosen;
+    save();
+    $('loginScreen').hidden = true;
+    render();
+    toast('Добро пожаловать, ' + (S.name||'игрок') + '!');
+  }catch(e){
+    console.warn(e);
+    toast('Не удалось загрузить прогресс: ' + ((e && e.code) || ''));
+  }
+}
+
+if(FB_ENABLED){
+  $('loginHint').innerHTML = 'Вход через настоящий аккаунт Google.<br>Прогресс хранится на сервере — не потеряется при чистке кэша и смене устройства.<br><br><a href="https://итд.com/@RED_official" target="_blank" rel="noopener" style="color:var(--red); font-weight:600;">Канал RED_official →</a>';
+  firebase.auth().getRedirectResult().then(function(res){ if(res && res.user) loginFirestore(res.user); });
+  firebase.auth().onAuthStateChanged(function(u){ if(u && !fbUid) loginFirestore(u); });
+}
+
 load();
 if(S && S.name) render();
 </script>
