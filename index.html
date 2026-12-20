@@ -164,6 +164,7 @@
     <div class="timer" id="timerLine"></div>
     <div style="text-align:center; margin-top:12px;">
       <button class="btn btn-red" id="gamesBtn" onclick="openGames()">🎯 Испытание дня</button>
+      <button class="btn btn-gold" onclick="copySite()">📤 Поделиться сайтом</button>
     </div>
   </div>
 
@@ -774,6 +775,20 @@ function openGames(){
   $('gameModal').classList.add('open');
 }
 function closeGame(){ $('gameModal').classList.remove('open'); }
+function copySite(){
+  const link = 'https://redcoin-official.github.io/redcoin/';
+  const ok = ()=>toast('🔗 Ссылка на REDcoin скопирована — отправьте друзьям!');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(ok).catch(()=>fallbackCopy(link, ok));
+  } else fallbackCopy(link, ok);
+}
+function fallbackCopy(text, ok){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); ok(); }catch(e){ toast(text); }
+  ta.remove();
+}
 function gameWin(game, amount){
   const g = gamesState();
   if(g[game]) return;
