@@ -287,11 +287,11 @@ const RESCUE_PRICE = 50;
 
 /* ---- аксессуары (магазин «Разное») ---- */
 const SPIN_PRICE = 20;
-const DAYBONUS_PRICE = 12;
+const DAYBONUS_PRICE = 8;
 const SMILEY_PRICE = 8;
 const CLICKFX_PRICE = 45;
 const GREET_PRICE = 15;
-const EXP1_PRICE = 50, EXP5_PRICE = 200;
+const EXP1_PRICE = 30, EXP5_PRICE = 80;
 const RESETBOOST_PRICE = 25;
 const SMILEYS = ['☕','🌙','🐞'];
 const THEMES = [
@@ -368,12 +368,15 @@ function currentRewardPreview(streak){
   let r = baseReward(streak) * levelBonus();
   if(S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until) >= 0) r *= 2;
   r = Math.round(r);
-  if(S.dayBonus && S.dayBonus.date===todayStr()) r += S.dayBonus.amount;
+  if(S.dayBonus && daysBetween(S.dayBonus.start, todayStr()) < 3) r += S.dayBonus.amount;
   return r;
 }
 
 function norm(){
   if(!S) return;
+  if(S.dayBonus && S.dayBonus.date && !S.dayBonus.start){
+    S.dayBonus = S.dayBonus.date===todayStr() ? {start:S.dayBonus.date, amount:S.dayBonus.amount} : null;
+  }
   if(!S.skins) S.skins=['gold'];
   if(!S.themes) S.themes=[];
   if(S.lvlProgress===undefined) S.lvlProgress=0;
@@ -535,10 +538,10 @@ function renderShop(){
       <div class="desc">Рулетка раз в день: выпадают монеты — 30, 50, 75 или 100.</div>
       <div class="price">${SPIN_PRICE} монет</div>
       ${canSpin ? `<button class="btn btn-gold" ${S.coins<SPIN_PRICE?'disabled':''} onclick="buySpin()">Крутить!</button>` : `<span class="boost-note">Уже крутили сегодня — заходите завтра</span>`}</div>
-    <div class="item"><h3>⚡ Бонус к награде сегодня</h3>
-      <div class="desc">К сегодняшней награде +5 или +10 монет (случайно). Действует только сегодня.</div>
+    <div class="item"><h3>⚡ Бонус к награде</h3>
+      <div class="desc">Каждая награда дня получает +10 монет на 3 дня подряд.</div>
       <div class="price">${DAYBONUS_PRICE} монет</div>
-      ${bonusUsed ? `<span class="boost-note">Бонус уже активен: +${S.dayBonus.amount} к награде</span>` : `<button class="btn btn-gold" ${S.coins<DAYBONUS_PRICE?'disabled':''} onclick="buyDayBonus()">Купить</button>`}</div>
+      ${(S.dayBonus && daysBetween(S.dayBonus.start, todayStr())<3) ? `<span class="boost-note">Активен: +${S.dayBonus.amount} в день, осталось ${3-daysBetween(S.dayBonus.start, todayStr())} дн.</span>` : `<button class="btn btn-gold" ${S.coins<DAYBONUS_PRICE?'disabled':''} onclick="buyDayBonus()">Купить</button>`}</div>
     <div class="item"><h3>😊 Смайл-статус · 24 часа</h3>
       <div class="desc">Эмодзи рядом с вашим ником на сутки. Выберите один:</div>
       <div class="price">${SMILEY_PRICE} монет · каждый</div>
@@ -552,8 +555,8 @@ function renderShop(){
     }).join('')}
     <div class="item"><h3>✨ Анимация нажатия</h3><div class="desc">Искры летят из монеты при каждом клике. Навсегда.</div><div class="price">${CLICKFX_PRICE} монет</div>${S.clickFx?'<span class="owned">Куплено ✓</span>':`<button class="btn btn-gold" ${S.coins<CLICKFX_PRICE?'disabled':''} onclick="buyClickFx()">Купить</button>`}</div>
     <div class="item"><h3>💬 Фразы-приветствия</h3><div class="desc">При каждом входе сайт здоровается с вами персонально.</div><div class="price">${GREET_PRICE} монет</div>${S.greetOwned?'<span class="owned">Куплено ✓</span>':`<button class="btn btn-gold" ${S.coins<GREET_PRICE?'disabled':''} onclick="buyGreet()">Купить</button>`}</div>
-    <div class="item"><h3>📈 Опыт: +1% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 1%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP1_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP1_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(1,${EXP1_PRICE})">Купить</button></div>
-    <div class="item"><h3>📈 Опыт: +5% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 5%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP5_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP5_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(5,${EXP5_PRICE})">Купить</button></div>
+    <div class="item"><h3>📈 Опыт: +10% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 10%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP1_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP1_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(10,${EXP1_PRICE})">Купить</button></div>
+    <div class="item"><h3>📈 Опыт: +50% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 50%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP5_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP5_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(50,${EXP5_PRICE})">Купить</button></div>
     <div class="item"><h3>🔄 Сброс активного буста</h3><div class="desc">Обнуляет таймер активного буста (×2), чтобы сразу взять другой.</div><div class="price">${RESETBOOST_PRICE} монет</div>${boostActiveNow?`<button class="btn btn-gold" ${S.coins<RESETBOOST_PRICE?'disabled':''} onclick="resetBoost()">Сбросить</button>`:'<span class="boost-note">Нет активного буста</span>'}</div>`;
 }
 
@@ -583,7 +586,10 @@ function claim(){
   }
   r = Math.round(r);
   let bonusNote='';
-  if(S.dayBonus && S.dayBonus.date===todayStr()){ r += S.dayBonus.amount; bonusNote=` (вкл. бонус +${S.dayBonus.amount})`; S.dayBonus=null; }
+  if(S.dayBonus){
+    if(daysBetween(S.dayBonus.start, todayStr()) < 3){ r += S.dayBonus.amount; bonusNote=` (вкл. бонус +${S.dayBonus.amount})`; }
+    else S.dayBonus = null;
+  }
   S.coins += r;
 
   // достижение дня 50 цикла → скин «Сотка»
@@ -702,11 +708,11 @@ function spinResult(){
 function closeSpin(){ $('spinModal').classList.remove('open'); $('spinResult').textContent=''; $('spinWheel').textContent='🎰'; }
 function buyDayBonus(){
   if(S.coins < DAYBONUS_PRICE) return;
-  if(S.dayBonus && S.dayBonus.date===todayStr()) return;
+  if(S.dayBonus && daysBetween(S.dayBonus.start, todayStr()) < 3) return;
   S.coins -= DAYBONUS_PRICE;
-  S.dayBonus = {date: todayStr(), amount: Math.random()<0.5?5:10};
+  S.dayBonus = {start: todayStr(), amount: 10};
   save(); render();
-  toast(`⚡ Бонус куплен: +${S.dayBonus.amount} монет к сегодняшней награде!`);
+  toast('⚡ Бонус куплен: +10 монет к награде каждый день 3 дня!');
 }
 function buySmiley(e){
   if(S.coins < SMILEY_PRICE) return;
