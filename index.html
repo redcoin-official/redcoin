@@ -46,6 +46,9 @@
     box-shadow:0 0 0 10px rgba(224,25,49,.1),0 18px 40px rgba(0,0,0,.7), inset 0 0 0 12px #111, inset 0 0 0 14px #2a2a30;}
   .coin.pixel{background:repeating-conic-gradient(#f7c948 0% 25%,#d9a71c 0% 50%); background-size:22px 22px; image-rendering:pixelated; box-shadow:0 0 0 8px #8a5c00,0 18px 40px rgba(0,0,0,.6);}
   .coin.sotka{background:conic-gradient(from 20deg,#f7c948,#e01931,#f7c948,#e01931,#f7c948,#e01931,#f7c948); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.4);}
+  .coin.blue{background:radial-gradient(circle at 35% 30%,#9fd0ff 0%,#2e7bd6 45%,#1a4d8f 80%,#0c2b52 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.35); box-shadow:0 0 0 10px rgba(80,160,255,.15),0 18px 40px rgba(0,0,0,.6);}
+  .coin.legend{background:radial-gradient(circle at 35% 30%,#d9a6ff 0%,#8a2be2 45%,#5a1a96 80%,#2c0a4d 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.4); box-shadow:0 0 0 10px rgba(150,80,255,.18),0 0 55px rgba(150,80,255,.4),0 18px 40px rgba(0,0,0,.6);}
+  .coin-sub{display:block; font-size:13px; font-weight:800; letter-spacing:2px; margin-top:2px; color:#ffe98a;}
   .coin .coin-face{position:relative; z-index:2; pointer-events:none;}
   @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
   .coin.pop{animation:pop .35s ease;}
@@ -217,6 +220,8 @@ const SKINS = [
   {id:'pixel', name:'Ретро-пиксель',  price:500,  desc:'Пиксельная монета из 90-х.',                           cls:'pixel'},
   {id:'drift', name:'Дрифт',          price:800,  desc:'Покрышка с красным логотипом. боковый сдвиг! 🏎',       cls:'drift'},
   {id:'space', name:'Пульсар',        price:1500, desc:'Космическая монета: пульс из звёзд. Привет астрономии.',cls:'space'},
+  {id:'blue',  name:'Звёздный',       price:20,   desc:'Синяя монета со звездой в центре.',                     cls:'blue'},
+  {id:'legend',name:'Легенда',        price:30,   desc:'Фиолетовая монета: буква R и надпись «ЛЕГЕНДА» внизу.', cls:'legend'},
   {id:'sotka', name:'Сотка',          price:-1,   desc:'Награда за достижение дня 50 цикла.',                  cls:'sotka', achievement:true},
 ];
 
@@ -266,6 +271,15 @@ function currentRewardPreview(streak){
 /* ---------- рендер ---------- */
 const $ = id => document.getElementById(id);
 
+function coinFaceHTML(id){
+  if(id==='red'||id==='sotka') return 'RED';
+  if(id==='drift') return '🛞';
+  if(id==='pixel') return '⬛';
+  if(id==='blue') return '⭐';
+  if(id==='legend') return 'R<span class="coin-sub">ЛЕГЕНДА</span>';
+  return '🪙';
+}
+
 function render(){
   $('userbox').hidden = false;
   $('loginScreen').hidden = true;
@@ -295,8 +309,7 @@ function render(){
 
   const coin = $('coinBtn');
   coin.className = 'coin ' + (SKINS.find(s=>s.id===S.skin)||SKINS[0]).cls;
-  $('coinFace').textContent = S.skin==='red'||S.skin==='sotka' ? 'RED' : S.skin==='drift' ? '🛞' : '🪙';
-  if(S.skin==='pixel') $('coinFace').textContent = '⬛';
+  $('coinFace').innerHTML = coinFaceHTML(S.skin);
   coin.disabled = claimedToday;
 
   if(claimedToday){
@@ -354,7 +367,7 @@ function renderShop(){
     else if(s.achievement) action = `<button class="btn btn-ghost" disabled>🔒 Achievement</button>`;
     else action = `<button class="btn btn-gold" ${S.coins<s.price?'disabled':''} onclick="buySkin('${s.id}')">Купить · ${s.price} 🪙</button>`;
     return `<div class="item">
-      <div class="skin-prev"><div class="sc coin ${s.cls}" style="animation:none; box-shadow:0 4px 10px rgba(0,0,0,.5);"><span class="coin-face">${s.id==='drift'?'🛞':s.id==='pixel'?'⬛':(s.id==='red'||s.id==='sotka')?'R':'🪙'}</span></div></div>
+      <div class="skin-prev"><div class="sc coin ${s.cls}" style="animation:none; box-shadow:0 4px 10px rgba(0,0,0,.5);"><span class="coin-face">${coinFaceHTML(s.id)}</span></div></div>
       <h3>${s.name}</h3><div class="desc">${s.desc}</div>
       ${s.price>0?`<div class="price">${s.price} монет</div>`:''}
       ${action}</div>`;
