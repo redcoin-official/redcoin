@@ -107,6 +107,20 @@
   .modal-card h3{margin-bottom:8px;}
   .modal-card p{color:var(--muted); font-size:14px; margin-bottom:18px;}
   .modal-card input{width:100%; padding:12px; border-radius:10px; border:1px solid #3a3a44; background:var(--panel2); color:var(--text); font-size:15px; margin-bottom:14px;}
+  /* ---- аксессуары ---- */
+  .smiley-chip{font-size:20px;}
+  .spark{position:fixed; width:9px; height:9px; border-radius:50%; background:radial-gradient(circle,#ffe98a,#f7c948 60%,#c98f0d); pointer-events:none; z-index:60; animation:sparkfly .75s ease-out forwards; box-shadow:0 0 8px rgba(247,201,48,.8);}
+  @keyframes sparkfly{to{transform:translate(var(--dx),var(--dy)) scale(.1); opacity:0;}}
+  .spin-wheel{font-size:64px; line-height:1.2; min-height:90px; display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 6px 14px rgba(247,201,48,.35));}
+  .spin-wheel.spinning{animation:spinshake .4s infinite;}
+  @keyframes spinshake{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+  body.theme-red .avatar{background:linear-gradient(135deg,#f7c948,#c98f0d); color:#3a2a05;}
+  body.theme-red .coin{box-shadow:0 0 0 10px rgba(224,25,49,.22),0 18px 40px rgba(0,0,0,.6);}
+  body.theme-red .lvl-chip{border-color:var(--red);}
+  body.theme-space{background:radial-gradient(1200px 600px at 50% -100px,#1b1440 0%,#08070f 60%);}
+  body.theme-space .avatar{background:linear-gradient(135deg,#5a2bd8,#2b1a8f);}
+  body.theme-space .coin{box-shadow:0 0 0 10px rgba(120,110,255,.2),0 0 60px rgba(90,70,255,.35),0 18px 40px rgba(0,0,0,.6);}
+  body.theme-space .lvl-chip{border-color:#5a2bd8;}
   @media(max-width:520px){ .coin{width:180px; height:180px; font-size:36px;} .logo{font-size:19px;} }
 </style>
 </head>
@@ -117,6 +131,7 @@
   <div class="userbox" id="userbox" hidden>
     <div class="coin-chip"><span class="mini-coin"></span> <span id="coinsTop">0</span></div>
     <div class="lvl-chip">Ур. <b id="lvlTop">1</b> · <span class="tier-tag" id="tierTop">Новичок</span></div>
+    <div class="smiley-chip" id="smileyEl" hidden></div>
     <div class="avatar" id="avatar">R</div>
   </div>
 </header>
@@ -138,7 +153,7 @@
   <div class="clicker-wrap">
     <div class="streak" id="streakLine">Серия: <b>1</b> день · день цикла <b id="cycleDay">1</b>/100</div>
     <div class="reward-line" id="rewardLine">Награда дня: <b>+20</b> монет</div>
-    <button class="coin gold" id="coinBtn" onclick="claim()"><span class="coin-face" id="coinFace">RED</span></button>
+    <button class="coin gold" id="coinBtn" onclick="onCoinClick()"><span class="coin-face" id="coinFace">RED</span></button>
     <div class="timer" id="timerLine"></div>
   </div>
 
@@ -168,10 +183,12 @@
       <div class="tab active" onclick="showTab('skins',this)">Скины</div>
       <div class="tab" onclick="showTab('boosts',this)">Ускорители</div>
       <div class="tab" onclick="showTab('levels',this)">Уровни</div>
+      <div class="tab" onclick="showTab('misc',this)">Разное</div>
     </div>
     <div id="tab-skins" class="shop-grid"></div>
     <div id="tab-boosts" class="shop-grid" hidden></div>
     <div id="tab-levels" class="shop-grid" hidden></div>
+    <div id="tab-misc" class="shop-grid" hidden></div>
   </div>
 
   <div class="panel" style="text-align:center;">
@@ -195,6 +212,16 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- модалка рулетки -->
+<div class="modal" id="spinModal">
+  <div class="modal-card">
+    <h3>🎰 Ежедневный спин</h3>
+    <div class="spin-wheel" id="spinWheel">🎰</div>
+    <p id="spinResult"></p>
+    <button class="btn btn-red" style="width:100%;" onclick="closeSpin()">Забрать</button>
+  </div>
+</div>
 
 <script>
 /* ================== GOOGLE AUTH ==================
@@ -236,6 +263,28 @@ const BOOSTS = [
 
 const RESCUE_PRICE = 50;
 
+/* ---- аксессуары (магазин «Разное») ---- */
+const SPIN_PRICE = 20;
+const DAYBONUS_PRICE = 12;
+const SMILEY_PRICE = 8;
+const CLICKFX_PRICE = 45;
+const GREET_PRICE = 15;
+const EXP1_PRICE = 50, EXP5_PRICE = 200;
+const RESETBOOST_PRICE = 25;
+const SMILEYS = ['☕','🌙','🐞'];
+const THEMES = [
+  {id:'red',   name:'Тема «Красная»',     price:50, desc:'Золотая рамка профиля и красное свечение монеты.'},
+  {id:'space', name:'Тема «Космическая»', price:55, desc:'Тёмный космос вокруг сайта и фиолетовое свечение монеты.'},
+];
+const GREETINGS = [
+  'Добро пожаловать, Легенда!',
+  'Снова ты? Держи монету!',
+  'Рад тебя видеть! Серия не ждёт.',
+  'REDcoin скучал. Монетка на месте!',
+  'Возвращение чемпиона!',
+];
+const SPIN_EMOJI = ['🪙','⭐','🚀','🐞','☕','🌙','💫'];
+
 /* ==== НАСТРОЙКА НАСТОЯЩЕГО ВХОДА (Firebase) =========================
    1. Зайдите на console.firebase.google.com → «Добавить проект».
    2. В проекте: Build → Authentication → Get started → Google → включить → Save.
@@ -268,6 +317,7 @@ function yesterdayStr(){ const d=new Date(); d.setDate(d.getDate()-1); return to
 
 function load(){
   try{ S = JSON.parse(localStorage.getItem('redcoin_save_v1')); }catch(e){ S=null; }
+  norm();
 }
 function save(){
   localStorage.setItem('redcoin_save_v1', JSON.stringify(S));
@@ -286,7 +336,7 @@ function baseReward(streak){
   return d === 1 ? 20 : d; // день 1 = 20, дальше = номер дня (до 100)
 }
 function levelBonus(){ return 1 + S.level * 0.01; }
-function nextLevelPrice(){ return 50 * S.level; }
+function nextLevelPrice(){ return Math.round(50 * S.level * (1 - (S.lvlProgress||0)/100)); }
 function levelPackPrice(lvl){ // 5 уровней со скидкой 10%
   let sum=0; for(let i=0;i<5;i++) sum += 50*(lvl+i); return Math.round(sum*0.9);
 }
@@ -296,7 +346,22 @@ function currentRewardPreview(streak){
   let r = baseReward(streak) * levelBonus();
   if(S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until) >= 0) r *= 2;
   if(S.activeBoost && S.activeBoost.id==='plus5' && daysBetween(todayStr(), S.activeBoost.until) >= 0) r += 5;
-  return Math.round(r);
+  r = Math.round(r);
+  if(S.dayBonus && S.dayBonus.date===todayStr()) r += S.dayBonus.amount;
+  return r;
+}
+
+function norm(){
+  if(!S) return;
+  if(!S.skins) S.skins=['gold'];
+  if(!S.themes) S.themes=[];
+  if(S.lvlProgress===undefined) S.lvlProgress=0;
+  if(S.clickFx===undefined) S.clickFx=false;
+  if(S.greetOwned===undefined) S.greetOwned=false;
+  if(S.spinDate===undefined) S.spinDate=null;
+  if(S.dayBonus===undefined) S.dayBonus=null;
+  if(S.smiley===undefined) S.smiley=null;
+  if(S.theme===undefined) S.theme=null;
 }
 
 /* ---------- рендер ---------- */
@@ -319,6 +384,9 @@ function render(){
   $('coinsTop').textContent = S.coins.toLocaleString('ru-RU');
   $('lvlTop').textContent = S.level;
   $('tierTop').textContent = tierOf(S.level);
+  document.body.classList.toggle('theme-red', S.theme==='red');
+  document.body.classList.toggle('theme-space', S.theme==='space');
+  if(S.smiley && S.smiley.until > Date.now()){ $('smileyEl').hidden=false; $('smileyEl').textContent=S.smiley.emoji; } else { $('smileyEl').hidden=true; }
 
   const claimedToday = S.lastClaim === todayStr();
   const gap = S.lastClaim ? daysBetween(S.lastClaim, todayStr()) : 999;
@@ -356,10 +424,8 @@ function render(){
   $('lvlBig').textContent = S.level;
   $('tierBig').textContent = tierOf(S.level);
   $('lvlBonusLine').textContent = `Бонус к награде: +${S.level}%`;
+  $('lvlProgress').style.width = Math.min(S.lvlProgress,99) + '%';
   const price = nextLevelPrice();
-  const prevPrice = 50*(S.level-1);
-  const spent = Math.min(S.coins/price,1);
-  $('lvlProgress').style.width = (spent*100).toFixed(1)+'%';
   $('buyLvlBtn').textContent = `Купить уровень · ${price} 🪙`;
   $('buyLvlBtn').disabled = S.coins < price;
   $('buyLvlPackBtn').textContent = `+5 уровней · ${levelPackPrice(S.level)} 🪙`;
@@ -384,7 +450,7 @@ function tickTimer(){
 function showTab(name, btn){
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   btn.classList.add('active');
-  ['skins','boosts','levels'].forEach(t => $('tab-'+t).hidden = (t!==name));
+  ['skins','boosts','levels','misc'].forEach(t => $('tab-'+t).hidden = (t!==name));
 }
 
 function renderShop(){
@@ -422,13 +488,45 @@ function renderShop(){
   const p1 = nextLevelPrice(), p5 = levelPackPrice(S.level);
   $('tab-levels').innerHTML = `
     <div class="item"><h3>Следующий уровень (${S.level+1})</h3>
-      <div class="desc">Цена = 50 × текущий уровень. Каждый уровень даёт +1% к базовой награде дня.</div>
+      <div class="desc">Цена = 50 × текущий уровень. Каждый уровень даёт +1% к базовой награде дня. Куплено опыта на ${S.lvlProgress}% — докупается в разделе «Разное».</div>
       <div class="price">${p1} монет</div>
       <button class="btn btn-gold" ${S.coins<p1?'disabled':''} onclick="buyLevel()">Купить</button></div>
     <div class="item"><h3>Пачка +5 уровней</h3>
       <div class="desc">Уровни ${S.level+1}–${S.level+5} со скидкой 10%. После покупки тиры пересчитываются — можно допрыгнуть до нового титула.</div>
       <div class="price">${p5} монет</div>
       <button class="btn btn-gold" ${S.coins<p5?'disabled':''} onclick="buyLevelPack()">Купить пачку</button></div>`;
+
+  // разное
+  const canSpin = S.spinDate !== todayStr();
+  const bonusUsed = S.dayBonus && S.dayBonus.date===todayStr();
+  const smileyActive = S.smiley && S.smiley.until > Date.now();
+  const expCapped = (S.lvlProgress||0) >= 99;
+  const boostActiveNow = S.activeBoost && (S.activeBoost.id==='x2'||S.activeBoost.id==='plus5') && daysBetween(todayStr(), S.activeBoost.until)>=0;
+  $('tab-misc').innerHTML = `
+    <div class="item"><h3>🎰 Ежедневный спин</h3>
+      <div class="desc">Рулетка раз в день: случайный скин (дубликат продаём за 10 монет) или ×2 награда на сегодня.</div>
+      <div class="price">${SPIN_PRICE} монет</div>
+      ${canSpin ? `<button class="btn btn-gold" ${S.coins<SPIN_PRICE?'disabled':''} onclick="buySpin()">Крутить!</button>` : `<span class="boost-note">Уже крутили сегодня — заходите завтра</span>`}</div>
+    <div class="item"><h3>⚡ Бонус к награде сегодня</h3>
+      <div class="desc">К сегодняшней награде +5 или +10 монет (случайно). Действует только сегодня.</div>
+      <div class="price">${DAYBONUS_PRICE} монет</div>
+      ${bonusUsed ? `<span class="boost-note">Бонус уже активен: +${S.dayBonus.amount} к награде</span>` : `<button class="btn btn-gold" ${S.coins<DAYBONUS_PRICE?'disabled':''} onclick="buyDayBonus()">Купить</button>`}</div>
+    <div class="item"><h3>😊 Смайл-статус · 24 часа</h3>
+      <div class="desc">Эмодзи рядом с вашим ником на сутки. Выберите один:</div>
+      <div class="price">${SMILEY_PRICE} монет · каждый</div>
+      <div style="display:flex; gap:6px;">${SMILEYS.map(e=>`<button class="btn btn-ghost" ${S.coins<SMILEY_PRICE?'disabled':''} onclick="buySmiley('${e}')" style="font-size:18px;">${e}</button>`).join('')}</div>
+      ${smileyActive?`<span class="boost-note">Активен: ${S.smiley.emoji}</span>`:''}</div>
+    ${THEMES.map(t=>{
+      const owned = S.themes.includes(t.id);
+      const active = S.theme===t.id;
+      const act = owned ? (active?'<span class="owned">Активна ✓</span>':`<button class="btn btn-ghost" onclick="equipTheme('${t.id}')">Включить</button>`) : `<button class="btn btn-gold" ${S.coins<t.price?'disabled':''} onclick="buyTheme('${t.id}')">Купить · ${t.price} 🪙</button>`;
+      return `<div class="item"><h3>🎨 ${t.name}</h3><div class="desc">${t.desc}</div><div class="price">${t.price} монет</div>${act}</div>`;
+    }).join('')}
+    <div class="item"><h3>✨ Анимация нажатия</h3><div class="desc">Искры летят из монеты при каждом клике. Навсегда.</div><div class="price">${CLICKFX_PRICE} монет</div>${S.clickFx?'<span class="owned">Куплено ✓</span>':`<button class="btn btn-gold" ${S.coins<CLICKFX_PRICE?'disabled':''} onclick="buyClickFx()">Купить</button>`}</div>
+    <div class="item"><h3>💬 Фразы-приветствия</h3><div class="desc">При каждом входе сайт здоровается с вами персонально.</div><div class="price">${GREET_PRICE} монет</div>${S.greetOwned?'<span class="owned">Куплено ✓</span>':`<button class="btn btn-gold" ${S.coins<GREET_PRICE?'disabled':''} onclick="buyGreet()">Купить</button>`}</div>
+    <div class="item"><h3>📈 Опыт: +1% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 1%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP1_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP1_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(1,${EXP1_PRICE})">Купить</button></div>
+    <div class="item"><h3>📈 Опыт: +5% к уровню</h3><div class="desc">Уменьшает цену следующего уровня на 5%. Прогресс: ${S.lvlProgress}%.</div><div class="price">${EXP5_PRICE} монет</div><button class="btn btn-gold" ${S.coins<EXP5_PRICE||expCapped?'disabled':''} onclick="buyLvlExp(5,${EXP5_PRICE})">Купить</button></div>
+    <div class="item"><h3>🔄 Сброс активного буста</h3><div class="desc">Обнуляет таймер активного буста (×2 или +5), чтобы сразу взять другой.</div><div class="price">${RESETBOOST_PRICE} монет</div>${boostActiveNow?`<button class="btn btn-gold" ${S.coins<RESETBOOST_PRICE?'disabled':''} onclick="resetBoost()">Сбросить</button>`:'<span class="boost-note">Нет активного буста</span>'}</div>`;
 }
 
 /* ---------- действия ---------- */
@@ -457,6 +555,8 @@ function claim(){
     if(S.activeBoost.id==='plus5') r+=5;
   }
   r = Math.round(r);
+  let bonusNote='';
+  if(S.dayBonus && S.dayBonus.date===todayStr()){ r += S.dayBonus.amount; bonusNote=` (вкл. бонус +${S.dayBonus.amount})`; S.dayBonus=null; }
   S.coins += r;
 
   // достижение дня 50 цикла → скин «Сотка»
@@ -467,7 +567,7 @@ function claim(){
   save(); render();
   $('coinBtn').classList.add('pop');
   flyCoinText('+'+r);
-  toast(`+${r} монет! Серия: ${S.streak} ${plural(S.streak,'день','дня','дней')}${boostNote}`);
+  toast(`+${r} монет! Серия: ${S.streak} ${plural(S.streak,'день','дня','дней')}${boostNote}${bonusNote}`);
 }
 
 function rescueStreak(){
@@ -513,7 +613,7 @@ function buyBoost(id){
 function buyLevel(){
   const p = nextLevelPrice();
   if(S.coins < p) return;
-  S.coins -= p; S.level += 1;
+  S.coins -= p; S.level += 1; S.lvlProgress = 0;
   save(); render();
   toast(`🎉 Уровень ${S.level}! Титул: ${tierOf(S.level)} · бонус +${S.level}%`);
   if(S.level>=50 && !S.legendToast){ S.legendToast=1; save(); }
@@ -521,9 +621,114 @@ function buyLevel(){
 function buyLevelPack(){
   const p = levelPackPrice(S.level);
   if(S.coins < p) return;
-  S.coins -= p; S.level += 5;
+  S.coins -= p; S.level += 5; S.lvlProgress = 0;
   save(); render();
   toast(`🎉 +5 уровней! Теперь уровень ${S.level} — ${tierOf(S.level)}`);
+}
+
+/* ---------- аксессуары: действия ---------- */
+function onCoinClick(){
+  if(S && S.clickFx) sparks();
+  claim();
+}
+function sparks(){
+  const coin=$('coinBtn'), r=coin.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  for(let i=0;i<10;i++){
+    const s=document.createElement('div'); s.className='spark';
+    const a=Math.random()*Math.PI*2, dist=60+Math.random()*70;
+    s.style.left=cx+'px'; s.style.top=cy+'px';
+    s.style.setProperty('--dx',(Math.cos(a)*dist)+'px');
+    s.style.setProperty('--dy',(Math.sin(a)*dist)+'px');
+    document.body.appendChild(s); setTimeout(()=>s.remove(),800);
+  }
+}
+function buySpin(){
+  if(S.coins < SPIN_PRICE || S.spinDate===todayStr()) return;
+  S.coins -= SPIN_PRICE; S.spinDate = todayStr();
+  save(); render();
+  $('spinModal').classList.add('open');
+  const wheel=$('spinWheel'); let i=0;
+  wheel.classList.add('spinning');
+  wheel._iv = setInterval(()=>{ wheel.textContent = SPIN_EMOJI[i++ % SPIN_EMOJI.length]; }, 90);
+  setTimeout(spinResult, 1900);
+}
+function spinResult(){
+  const wheel=$('spinWheel');
+  clearInterval(wheel._iv); wheel.classList.remove('spinning');
+  const roll = Math.random();
+  if(roll < 0.6){
+    const pool = SKINS.filter(x=>x.price>0);
+    const s = pool[Math.floor(Math.random()*pool.length)];
+    wheel.textContent = coinFaceHTML(s.id).includes('<') ? '🪙' : coinFaceHTML(s.id);
+    if(S.skins.includes(s.id)){
+      S.coins += 10; save(); render();
+      $('spinResult').innerHTML = `Дубликат! Скин «${s.name}» уже у вас — продали за <b>+10 монет</b>.`;
+    } else {
+      S.skins.push(s.id); save(); render();
+      $('spinResult').innerHTML = `Джекпот! Скин «<b>${s.name}</b>» теперь ваш!`;
+    }
+  } else {
+    S.activeBoost = {id:'x2', until: todayStr()};
+    save(); render();
+    wheel.textContent = '🚀';
+    $('spinResult').innerHTML = `Удача! Буст <b>×2 награда</b> на сегодня!`;
+  }
+}
+function closeSpin(){ $('spinModal').classList.remove('open'); $('spinResult').textContent=''; $('spinWheel').textContent='🎰'; }
+function buyDayBonus(){
+  if(S.coins < DAYBONUS_PRICE) return;
+  if(S.dayBonus && S.dayBonus.date===todayStr()) return;
+  S.coins -= DAYBONUS_PRICE;
+  S.dayBonus = {date: todayStr(), amount: Math.random()<0.5?5:10};
+  save(); render();
+  toast(`⚡ Бонус куплен: +${S.dayBonus.amount} монет к сегодняшней награде!`);
+}
+function buySmiley(e){
+  if(S.coins < SMILEY_PRICE) return;
+  S.coins -= SMILEY_PRICE;
+  S.smiley = {emoji:e, until: Date.now()+86400000};
+  save(); render();
+  toast(`😊 Смайл-статус ${e} активен на 24 часа!`);
+}
+function buyTheme(id){
+  const t = THEMES.find(x=>x.id===id);
+  if(!t || S.coins < t.price) return;
+  S.coins -= t.price; S.themes.push(id); S.theme=id;
+  save(); render();
+  toast(`🎨 Тема «${t.name}» куплена и включена!`);
+}
+function equipTheme(id){ S.theme=id; save(); render(); }
+function buyClickFx(){
+  if(S.coins < CLICKFX_PRICE) return;
+  S.coins -= CLICKFX_PRICE; S.clickFx = true;
+  save(); render();
+  toast('✨ Искры при клике включены! Проверьте монетку.');
+}
+function buyGreet(){
+  if(S.coins < GREET_PRICE) return;
+  S.coins -= GREET_PRICE; S.greetOwned = true;
+  save(); render();
+  greet();
+  toast('💬 Приветствия включены!');
+}
+function greet(){
+  if(S && S.greetOwned) setTimeout(()=>toast(GREETINGS[Math.floor(Math.random()*GREETINGS.length)]), 600);
+}
+function buyLvlExp(pct, price){
+  if(S.coins < price) return;
+  if(S.lvlProgress >= 99) return;
+  S.coins -= price;
+  S.lvlProgress = Math.min(99, S.lvlProgress + pct);
+  save(); render();
+  toast(`📈 Опыт: +${pct}% к следующему уровню (прогресс ${S.lvlProgress}%)`);
+}
+function resetBoost(){
+  if(S.coins < RESETBOOST_PRICE) return;
+  if(!S.activeBoost) return;
+  S.coins -= RESETBOOST_PRICE; S.activeBoost = null;
+  save(); render();
+  toast('🔄 Буст сброшен — можно взять новый!');
 }
 
 /* ---------- вход ---------- */
@@ -536,8 +741,10 @@ function doLogin(){
     lastClaim:null, skin:'gold', skins:['gold'],
     activeBoost:null, instantUsedDate:null,
   };
+  norm();
   save(); $('loginModal').classList.remove('open'); render();
   toast('Добро пожаловать в REDcoin! Жми монетку 🪙');
+  greet();
 }
 $('nameInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
 
@@ -578,10 +785,12 @@ async function loginFirestore(user){
                  lastClaim:null, skin:'gold', skins:['gold'], activeBoost:null, instantUsedDate:null };
     }
     S = chosen;
+    norm();
     save();
     $('loginScreen').hidden = true;
     render();
     toast('Добро пожаловать, ' + (S.name||'игрок') + '!');
+    greet();
   }catch(e){
     console.warn(e);
     toast('Не удалось загрузить прогресс: ' + ((e && e.code) || ''));
