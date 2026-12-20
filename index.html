@@ -532,7 +532,7 @@ function renderShop(){
   const boostActiveNow = S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0;
   $('tab-misc').innerHTML = `
     <div class="item"><h3>🎰 Ежедневный спин</h3>
-      <div class="desc">Рулетка раз в день: случайный скин (дубликат продаём за 10 монет) или ×2 награда на сегодня.</div>
+      <div class="desc">Рулетка раз в день: выпадают монеты — 30, 50, 75 или 100.</div>
       <div class="price">${SPIN_PRICE} монет</div>
       ${canSpin ? `<button class="btn btn-gold" ${S.coins<SPIN_PRICE?'disabled':''} onclick="buySpin()">Крутить!</button>` : `<span class="boost-note">Уже крутили сегодня — заходите завтра</span>`}</div>
     <div class="item"><h3>⚡ Бонус к награде сегодня</h3>
@@ -689,24 +689,15 @@ function buySpin(){
 function spinResult(){
   const wheel=$('spinWheel');
   clearInterval(wheel._iv); wheel.classList.remove('spinning');
-  const roll = Math.random();
-  if(roll < 0.6){
-    const pool = SKINS.filter(x=>x.price>0);
-    const s = pool[Math.floor(Math.random()*pool.length)];
-    wheel.textContent = coinFaceHTML(s.id).includes('<') ? '🪙' : coinFaceHTML(s.id);
-    if(S.skins.includes(s.id)){
-      S.coins += 10; save(); render();
-      $('spinResult').innerHTML = `Дубликат! Скин «${s.name}» уже у вас — продали за <b>+10 монет</b>.`;
-    } else {
-      S.skins.push(s.id); save(); render();
-      $('spinResult').innerHTML = `Джекпот! Скин «<b>${s.name}</b>» теперь ваш!`;
-    }
-  } else {
-    S.activeBoost = {id:'x2', until: todayStr()};
-    save(); render();
-    wheel.textContent = '🚀';
-    $('spinResult').innerHTML = `Удача! Буст <b>×2 награда</b> на сегодня!`;
-  }
+  const prizes = [
+    {v:30, w:38},{v:50, w:31},{v:75, w:19},{v:100, w:12}
+  ];
+  let roll = Math.random()*100, pick = prizes[0];
+  for(const p of prizes){ if(roll < p.w){ pick = p; break; } roll -= p.w; }
+  S.coins += pick.v; save(); render();
+  flyCoinText('+'+pick.v);
+  wheel.textContent = pick.v===100 ? '🎊' : '🪙';
+  $('spinResult').innerHTML = `Выпало <b>+${pick.v} монет!</b>`;
 }
 function closeSpin(){ $('spinModal').classList.remove('open'); $('spinResult').textContent=''; $('spinWheel').textContent='🎰'; }
 function buyDayBonus(){
