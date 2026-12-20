@@ -121,6 +121,13 @@
   body.theme-space .avatar{background:linear-gradient(135deg,#5a2bd8,#2b1a8f);}
   body.theme-space .coin{box-shadow:0 0 0 10px rgba(120,110,255,.2),0 0 60px rgba(90,70,255,.35),0 18px 40px rgba(0,0,0,.6);}
   body.theme-space .lvl-chip{border-color:#5a2bd8;}
+  /* ---- мини-игры ---- */
+  .game-coins{display:flex; justify-content:center; gap:10px; flex-wrap:wrap;}
+  .game-coins .coin{width:64px; height:64px; font-size:20px; animation:none; margin:0;}
+  .game-coins .coin .coin-sub{display:none;}
+  .colorcell{width:74px; height:74px; border-radius:50%; border:none; cursor:pointer; box-shadow:0 6px 16px rgba(0,0,0,.5); transition:transform .1s;}
+  .colorcell:not(:disabled):hover{transform:scale(1.08);}
+  #gtBar{transition:width 3s linear;}
   @media(max-width:520px){ .coin{width:180px; height:180px; font-size:36px;} .logo{font-size:19px;} }
 </style>
 </head>
@@ -155,6 +162,9 @@
     <div class="reward-line" id="rewardLine">Награда дня: <b>+20</b> монет</div>
     <button class="coin gold" id="coinBtn" onclick="onCoinClick()"><span class="coin-face" id="coinFace">RED</span></button>
     <div class="timer" id="timerLine"></div>
+    <div style="text-align:center; margin-top:12px;">
+      <button class="btn btn-red" id="gamesBtn" onclick="openGames()">🎯 Испытание дня</button>
+    </div>
   </div>
 
   <!-- спасение серии -->
@@ -220,6 +230,15 @@
     <div class="spin-wheel" id="spinWheel">🎰</div>
     <p id="spinResult"></p>
     <button class="btn btn-red" style="width:100%;" onclick="closeSpin()">Забрать</button>
+  </div>
+</div>
+
+<!-- модалка мини-игр -->
+<div class="modal" id="gameModal">
+  <div class="modal-card">
+    <h3 id="gameTitle">🎯 Испытание дня</h3>
+    <div id="gameBody"></div>
+    <button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="closeGame()">Закрыть</button>
   </div>
 </div>
 
@@ -362,6 +381,7 @@ function norm(){
   if(S.dayBonus===undefined) S.dayBonus=null;
   if(S.smiley===undefined) S.smiley=null;
   if(S.theme===undefined) S.theme=null;
+  if(S.games===undefined) S.games=null;
 }
 
 /* ---------- рендер ---------- */
@@ -387,6 +407,9 @@ function render(){
   document.body.classList.toggle('theme-red', S.theme==='red');
   document.body.classList.toggle('theme-space', S.theme==='space');
   if(S.smiley && S.smiley.until > Date.now()){ $('smileyEl').hidden=false; $('smileyEl').textContent=S.smiley.emoji; } else { $('smileyEl').hidden=true; }
+  const gg = gamesState();
+  const gDone = (gg.coin?1:0)+(gg.guess?1:0)+(gg.color?1:0);
+  $('gamesBtn').textContent = gDone===3 ? '🎯 Испытания дня: 3/3 ✓' : `🎯 Испытание дня · ${gDone}/3`;
 
   const claimedToday = S.lastClaim === todayStr();
   const gap = S.lastClaim ? daysBetween(S.lastClaim, todayStr()) : 999;
@@ -729,6 +752,122 @@ function resetBoost(){
   S.coins -= RESETBOOST_PRICE; S.activeBoost = null;
   save(); render();
   toast('🔄 Буст сброшен — можно взять новый!');
+}
+
+/* ---------- мини-игры ---------- */
+function gamesState(){
+  if(!S.games || S.games.date !== todayStr()) S.games = {date: todayStr(), coin:false, guess:false, color:false};
+  return S.games;
+}
+function openGames(){
+  const g = gamesState();
+  const done = [g.coin,g.guess,g.color].filter(Boolean).length;
+  $('gameTitle').textContent = '🎯 Испытание дня';
+  $('gameBody').innerHTML = `
+    <div class="lvlbar" style="margin:0 0 10px;"><div style="width:${done/3*100}%;"></div></div>
+    <p style="margin-bottom:12px;">Выполнено испытаний: <b>${done}/3</b></p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn ${g.coin?'btn-ghost':'btn-gold'}" ${g.coin?'disabled':''} onclick="startCoin()">${g.coin?'✅ Поймай монету — выполнено':'🪙 Поймай монету · до +20'}</button>
+      <button class="btn ${g.guess?'btn-ghost':'btn-gold'}" ${g.guess?'disabled':''} onclick="startGuess()">${g.guess?'✅ Угадай монеты — выполнено':'💰 Угадай, сколько монет · до +15'}</button>
+      <button class="btn ${g.color?'btn-ghost':'btn-gold'}" ${g.color?'disabled':''} onclick="startColor()">${g.color?'✅ Выбери цвет — выполнено':'🎨 Выбери цвет RED · +10'}</button>
+    </div>`;
+  $('gameModal').classList.add('open');
+}
+function closeGame(){ $('gameModal').classList.remove('open'); }
+function gameWin(game, amount){
+  const g = gamesState();
+  if(g[game]) return;
+  g[game] = true;
+  S.coins += amount; save(); render();
+  if(S.clickFx) sparks();
+  flyCoinText('+'+amount);
+  window._shareText = `Я выполнил испытание дня в REDcoin: +${amount} монет! Присоединяйся: https://redcoin-official.github.io/redcoin/`;
+  $('gameTitle').textContent = '🏆 Результат';
+  $('gameBody').innerHTML = `
+    <div style="font-size:48px;">🎉</div>
+    <p style="font-size:22px; color:var(--gold); font-weight:800; margin:8px 0;">+${amount} монет!</p>
+    <p style="margin-bottom:14px;">Испытание дня выполнено.</p>
+    <button class="btn btn-red" style="width:100%;" onclick="shareResult()">📤 Поделиться результатом</button>`;
+}
+function shareResult(){
+  const text = window._shareText || 'Я играю в REDcoin: https://redcoin-official.github.io/redcoin/';
+  if(navigator.share){ navigator.share({title:'REDcoin', text:text}).catch(function(){}); }
+  else if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>toast('📋 Результат скопирован — вставьте в чат!')).catch(()=>toast(text));
+  } else toast(text);
+}
+function startCoin(){
+  const g = gamesState(); if(g.coin) return;
+  const coins = ['gold','gold','gold','gold','red'];
+  coins.sort(()=>Math.random()-0.5);
+  $('gameTitle').textContent = '🪙 Поймай монету';
+  $('gameBody').innerHTML = `
+    <p style="margin-bottom:8px;">Кликни по красной монете за 3 секунды!</p>
+    <div class="lvlbar" style="margin:0 0 14px;"><div id="gtBar" style="width:100%;"></div></div>
+    <div id="coinGrid" class="game-coins">${coins.map(c=>`<button class="coin ${c==='red'?'red':'gold'}" onclick="catchCoin('${c}')"><span class="coin-face">${c==='red'?'R':'🪙'}</span></button>`).join('')}</div>
+    <p id="gameMsg" style="margin-top:12px;"></p>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ const b=$('gtBar'); if(b) b.style.width='0%'; }));
+  setTimeout(()=>{ const p=$('gameMsg'); if(p && !p.dataset.done){ p.textContent='⏰ Время вышло! Красная монета ускользнула.'; disableGameCoins(); } }, 3050);
+}
+function disableGameCoins(){ document.querySelectorAll('#coinGrid .coin').forEach(b=>b.disabled=true); }
+function catchCoin(c){
+  const p = $('gameMsg');
+  if(p.dataset.done) return;
+  disableGameCoins();
+  if(c==='red'){ p.dataset.done=1; gameWin('coin',20); }
+  else p.textContent='❌ Мимо! Это была обычная монета.';
+}
+function startGuess(){
+  const g = gamesState(); if(g.guess) return;
+  window._guess = {n: 1+Math.floor(Math.random()*99), tries:0};
+  showGuessOptions();
+}
+function showGuessOptions(){
+  const n = window._guess.n;
+  const opts = new Set([n]);
+  const deltas = [-15,-9,-7,-5,-3,3,5,7,9,15];
+  while(opts.size<3){ opts.add(Math.max(1, Math.min(99, n + deltas[Math.floor(Math.random()*deltas.length)]))); }
+  const arr = [...opts].sort((a,b)=>a-b);
+  $('gameTitle').textContent = '💰 Угадай, сколько монет';
+  $('gameBody').innerHTML = `
+    <p style="margin-bottom:6px;">В мешке монеты. Сколько их?</p>
+    <div style="font-size:56px; margin:4px 0;">💰</div>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      ${arr.map(v=>`<button class="btn btn-gold" onclick="guessPick(${v})">${v}</button>`).join('')}
+    </div>
+    <p id="gameMsg" style="margin-top:10px;"></p>`;
+}
+function guessPick(v){
+  const gs = window._guess;
+  if(v === gs.n){ gameWin('guess',15); return; }
+  gs.tries++;
+  const p = $('gameMsg');
+  const hint = v < gs.n ? '⬆ Меньше, чем правда — попробуй больше!' : '⬇ Больше, чем правда — попробуй меньше!';
+  p.innerHTML = hint + '<br><br><button class="btn btn-ghost" ' + (S.coins<5?'disabled':'') + ' onclick="buyGuessTry()">Ещё попытка · 5 🪙</button>';
+}
+function buyGuessTry(){
+  if(S.coins < 5) return;
+  S.coins -= 5; save(); render();
+  showGuessOptions();
+}
+const RED_TARGET = '#e01131';
+function startColor(){
+  const g = gamesState(); if(g.color) return;
+  const cells = [{c:RED_TARGET, ok:true},{c:'#d40e2b'},{c:'#ea2450'}].sort(()=>Math.random()-0.5);
+  $('gameTitle').textContent = '🎨 Выбери цвет RED';
+  $('gameBody').innerHTML = `
+    <p style="margin-bottom:6px;">Какой круг — фирменный красный логотипа REDcoin?</p>
+    <div class="logo" style="margin:6px 0 12px;">RED<span>coin</span></div>
+    <div style="display:flex; gap:14px; justify-content:center;">
+      ${cells.map(x=>`<button class="colorcell" style="background:${x.c};" onclick="colorPick(${x.ok})" aria-label="цвет"></button>`).join('')}
+    </div>
+    <p id="gameMsg" style="margin-top:12px;"></p>`;
+}
+function colorPick(ok){
+  const p = $('gameMsg');
+  document.querySelectorAll('#gameBody .colorcell').forEach(b=>b.disabled=true);
+  if(ok){ gameWin('color',10); }
+  else p.textContent = '❌ Это другой оттенок. Сравните с логотипом!';
 }
 
 /* ---------- вход ---------- */
