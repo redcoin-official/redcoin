@@ -194,9 +194,9 @@
    Для реального входа через Google:
    1) Создайте OAuth Client ID на console.cloud.google.com (Web application),
       укажите ваш домен в Authorized JavaScript origins.
-   2) Подключите скрипт Google Identity Services:
-      <script src="https://accounts.google.com/gsi/client" async defer></script>
-      и div <div id="g_id_onload" data-client_id="ВАШ_CLIENT_ID" data-callback="googleCallback"></div>
+   2) Подключите библиотеку Google Identity Services: тег script с адресом
+      https://accounts.google.com/gsi/client (атрибуты async defer),
+      плюс div с id="g_id_onload", data-client_id="ВАШ_CLIENT_ID", data-callback="googleCallback".
    3) В колбэке проверьте JWT на сервере (как минимум валидность подписи)
       и используйте payload.email как идентификатор пользователя.
    В этой демо-версии вход имитируется локально — логика кликера полностью рабочая.
