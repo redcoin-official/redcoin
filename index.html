@@ -51,6 +51,9 @@
   .coin.sotka{background:conic-gradient(from 20deg,#f7c948,#e01931,#f7c948,#e01931,#f7c948,#e01931,#f7c948); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.4);}
   .coin.blue{background:radial-gradient(circle at 35% 30%,#9fd0ff 0%,#2e7bd6 45%,#1a4d8f 80%,#0c2b52 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.35); box-shadow:0 0 0 10px rgba(80,160,255,.15),0 18px 40px rgba(0,0,0,.6);}
   .coin.legend{background:radial-gradient(circle at 35% 30%,#d9a6ff 0%,#8a2be2 45%,#5a1a96 80%,#2c0a4d 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.4); box-shadow:0 0 0 10px rgba(150,80,255,.18),0 0 55px rgba(150,80,255,.4),0 18px 40px rgba(0,0,0,.6);}
+  .coin.ny{background:radial-gradient(circle at 35% 30%,#ffffff 0%,#a5e8c0 40%,#1f7a4d 75%,#0d4a2e 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.35); box-shadow:0 0 0 10px rgba(120,220,160,.15),0 0 55px rgba(120,220,160,.35),0 18px 40px rgba(0,0,0,.6);}
+  .coin.ny::after{content:'❄'; position:absolute; top:14px; right:20px; font-size:22px; color:#fff; opacity:.85;}
+  .inp{padding:12px; border-radius:10px; border:1px solid #3a3a44; background:var(--panel2); color:var(--text); font-size:15px;}
   .coin-sub{display:block; font-size:13px; font-weight:800; letter-spacing:2px; margin-top:2px; color:#ffe98a;}
   .coin .coin-face{position:relative; z-index:2; pointer-events:none;}
   @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
@@ -116,12 +119,17 @@
   .spin-wheel.spinning{animation:spinshake .4s infinite;}
   @keyframes spinshake{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
   body.theme-red .avatar{background:linear-gradient(135deg,#f7c948,#c98f0d); color:#3a2a05;}
-  body.theme-red .coin{box-shadow:0 0 0 10px rgba(224,25,49,.22),0 18px 40px rgba(0,0,0,.6);}
+  body.theme-red .coin{box-shadow:0 0 0 10px rgba(224,25,49,.25),0 30px 90px 15px rgba(224,25,49,.38),0 -12px 60px rgba(224,25,49,.2),0 18px 40px rgba(0,0,0,.6);}
   body.theme-red .lvl-chip{border-color:var(--red);}
   body.theme-space{background:radial-gradient(1200px 600px at 50% -100px,#1b1440 0%,#08070f 60%);}
   body.theme-space .avatar{background:linear-gradient(135deg,#5a2bd8,#2b1a8f);}
   body.theme-space .coin{box-shadow:0 0 0 10px rgba(120,110,255,.2),0 0 60px rgba(90,70,255,.35),0 18px 40px rgba(0,0,0,.6);}
   body.theme-space .lvl-chip{border-color:#5a2bd8;}
+  body.theme-space .avatar{background:linear-gradient(135deg,#5a2bd8,#2b1a8f);}
+  .garland{display:none; justify-content:center; gap:6px; font-size:18px; margin-bottom:10px;}
+  body.theme-ny .garland-ny{display:flex; animation:glowblink 1.6s ease-in-out infinite alternate;}
+  body.theme-space .garland-space{display:flex; animation:glowblink 1.6s ease-in-out infinite alternate;}
+  @keyframes glowblink{from{filter:drop-shadow(0 0 3px rgba(255,255,255,.2));}to{filter:drop-shadow(0 0 12px rgba(255,240,200,.75));}}
   /* ---- мини-игры ---- */
   .game-coins{display:flex; justify-content:center; gap:10px; flex-wrap:wrap;}
   .game-coins .coin{width:64px; height:64px; font-size:20px; animation:none; margin:0;}
@@ -159,6 +167,8 @@
 <div id="app" hidden>
 <main>
   <div class="clicker-wrap">
+    <div class="garland garland-ny">🟢🔴🟡🔵🟢🔴🟡🔵🟢🔴🟡</div>
+    <div class="garland garland-space">⭐✨⭐✨⭐✨⭐✨⭐</div>
     <div class="streak" id="streakLine">Серия: <b>1</b> день · день цикла <b id="cycleDay">1</b>/100</div>
     <div class="reward-line" id="rewardLine">Награда дня: <b>+20</b> монет</div>
     <button class="coin gold" id="coinBtn" onclick="onCoinClick()"><span class="coin-face" id="coinFace">RED</span></button>
@@ -202,6 +212,15 @@
     <div id="tab-boosts" class="shop-grid" hidden></div>
     <div id="tab-levels" class="shop-grid" hidden></div>
     <div id="tab-misc" class="shop-grid" hidden></div>
+  </div>
+
+  <div class="panel">
+    <h2>🎁 Промокоды</h2>
+    <p style="color:var(--muted); font-size:13px; margin-bottom:10px;">Нашли код? Введите его здесь — каждый код работает один раз на аккаунт.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <input id="promoInput" class="inp" placeholder="Введите промокод" maxlength="30" style="flex:1; min-width:180px;">
+      <button class="btn btn-red" onclick="applyPromo()">Активировать</button>
+    </div>
   </div>
 
   <div class="panel" style="text-align:center;">
@@ -274,12 +293,13 @@ const SKINS = [
   {id:'space', name:'Пульсар',        price:1500, desc:'Космическая монета: пульс из звёзд. Привет астрономии.',cls:'space'},
   {id:'blue',  name:'Звёздный',       price:20,   desc:'Синяя монета со звездой в центре.',                     cls:'blue'},
   {id:'legend',name:'Легенда',        price:30,   desc:'Фиолетовая монета: буква R и надпись «ЛЕГЕНДА» внизу.', cls:'legend'},
+  {id:'ny',    name:'Новогодний',     price:50,   desc:'Новогодняя монета: ёлка и снежинки. Зимний спецвыпуск! ❄', cls:'ny'},
   {id:'sotka', name:'Сотка',          price:-1,   desc:'Награда за достижение дня 50 цикла.',                  cls:'sotka', achievement:true},
 ];
 
 const BOOSTS = [
-  {id:'x2',      name:'×2 награда',        price:400,  days:3, desc:'Удваивает награду дня на 3 дня.'},
-  {id:'bonus90', name:'Бонус +90 монет', price:400,  days:0, desc:'Сразу +90 монет на баланс — без таймеров и ожиданий.'},
+  {id:'x2',      name:'×2 награда',        price:50,   days:3, desc:'Удваивает награду дня на 3 дня.'},
+  {id:'bonus90', name:'Бонус +90 монет', price:80,   days:0, desc:'Сразу +90 монет на баланс. Можно брать раз в день.', daily:true},
   {id:'instant', name:'Мгновенный день',   price:75,   days:0, desc:'Сразу забрать награду завтрашнего дня. Серия идёт как обычно.'},
 ];
 
@@ -296,7 +316,8 @@ const RESETBOOST_PRICE = 25;
 const SMILEYS = ['☕','🌙','🐞'];
 const THEMES = [
   {id:'red',   name:'Тема «Красная»',     price:50, desc:'Золотая рамка профиля и красное свечение монеты.'},
-  {id:'space', name:'Тема «Космическая»', price:55, desc:'Тёмный космос вокруг сайта и фиолетовое свечение монеты.'},
+  {id:'space', name:'Тема «Космическая»', price:55, desc:'Тёмный космос вокруг сайта, фиолетовое свечение монеты и гирлянда из звёзд.'},
+  {id:'ny',    name:'Тема «Новый год»',   price:50, desc:'Праздничная гирлянда с огоньками над монетой.'},
 ];
 const GREETINGS = [
   'Добро пожаловать, Легенда!',
@@ -306,6 +327,30 @@ const GREETINGS = [
   'Возвращение чемпиона!',
 ];
 const SPIN_EMOJI = ['🪙','⭐','🚀','🐞','☕','🌙','💫'];
+
+/* ---- промокоды ---- */
+const PROMOS = {
+  'RED_VIP-123': {type:'infinite', text:'Бесконечные монеты активированы! Монеты больше не кончаются (∞).'},
+  'REDCOINS_VIP': {type:'coins', amount:10000, text:'+10 000 монет на баланс!'},
+  'RED_SCINS_123': {type:'skins', text:'Все скины разблокированы!'},
+  'RED_SKINS_123': {type:'skins', text:'Все скины разблокированы!'},
+  'RED_VIP_500': {type:'coins', amount:500, text:'+500 монет на баланс!'},
+};
+function applyPromo(){
+  const code = ($('promoInput').value||'').trim().toUpperCase();
+  if(!code) return;
+  S.promos = S.promos||{};
+  if(S.promos[code]){ toast('Этот промокод уже использован на этом аккаунте.'); return; }
+  const p = PROMOS[code];
+  if(!p){ toast('❌ Неверный промокод.'); return; }
+  S.promos[code] = todayStr();
+  if(p.type==='infinite'){ S.infinite = true; S.coins = Math.max(S.coins||0, 1000000000); }
+  if(p.type==='coins'){ S.coins += p.amount; }
+  if(p.type==='skins'){ SKINS.forEach(s=>{ if(!S.skins.includes(s.id)) S.skins.push(s.id); }); }
+  save(); render(); $('promoInput').value='';
+  toast('🎉 ' + p.text);
+}
+document.getElementById('promoInput').addEventListener('keydown', e=>{ if(e.key==='Enter') applyPromo(); });
 
 /* ==== НАСТРОЙКА НАСТОЯЩЕГО ВХОДА (Firebase) =========================
    1. Зайдите на console.firebase.google.com → «Добавить проект».
@@ -358,10 +403,9 @@ function baseReward(streak){
   return d === 1 ? 20 : d; // день 1 = 20, дальше = номер дня (до 100)
 }
 function levelBonus(){ return 1 + S.level * 0.01; }
-function nextLevelPrice(){ return Math.round(50 * S.level * (1 - (S.lvlProgress||0)/100)); }
-function levelPackPrice(lvl){ // 5 уровней со скидкой 10%
-  let sum=0; for(let i=0;i<5;i++) sum += 50*(lvl+i); return Math.round(sum*0.9);
-}
+function tierBase(lvl){ const i = TIERS.findIndex(t=>lvl>=t.min&&lvl<=t.max); return 50*(i+1); }
+function nextLevelPrice(){ return Math.max(1, Math.round(tierBase(S.level) * (1 - (S.lvlProgress||0)/100))); }
+function levelPackPrice(lvl){ return tierBase(lvl) + 100; } // цена пачки: цена тира + 100
 function tierOf(lvl){ return TIERS.find(t => lvl>=t.min && lvl<=t.max).name; }
 
 function currentRewardPreview(streak){
@@ -389,6 +433,10 @@ function norm(){
   if(S.games===undefined) S.games=null;
   if(S.timeBonusEnd===undefined) S.timeBonusEnd=null;
   if(S.timeBonusDate===undefined) S.timeBonusDate=null;
+  if(S.promos===undefined) S.promos={};
+  if(S.infinite===undefined) S.infinite=false;
+  if(S.bonus90Date===undefined) S.bonus90Date=null;
+  if(S.infinite) S.coins = Math.max(S.coins||0, 1000000000);
 }
 
 /* ---------- рендер ---------- */
@@ -399,6 +447,7 @@ function coinFaceHTML(id){
   if(id==='drift') return '🛞';
   if(id==='pixel') return '⬛';
   if(id==='blue') return '⭐';
+  if(id==='ny') return '🎄';
   if(id==='legend') return 'R<span class="coin-sub">ЛЕГЕНДА</span>';
   return '🪙';
 }
@@ -408,11 +457,12 @@ function render(){
   $('loginScreen').hidden = true;
   $('app').hidden = false;
   $('avatar').textContent = (S.name||'R').trim()[0].toUpperCase();
-  $('coinsTop').textContent = S.coins.toLocaleString('ru-RU');
+  $('coinsTop').textContent = S.infinite ? '∞' : S.coins.toLocaleString('ru-RU');
   $('lvlTop').textContent = S.level;
   $('tierTop').textContent = tierOf(S.level);
   document.body.classList.toggle('theme-red', S.theme==='red');
   document.body.classList.toggle('theme-space', S.theme==='space');
+  document.body.classList.toggle('theme-ny', S.theme==='ny');
   if(S.smiley && S.smiley.until > Date.now()){ $('smileyEl').hidden=false; $('smileyEl').textContent=S.smiley.emoji; } else { $('smileyEl').hidden=true; }
   const gg = gamesState();
   const gDone = (gg.coin?1:0)+(gg.guess?1:0)+(gg.color?1:0);
@@ -506,9 +556,10 @@ function renderShop(){
     const active = S.activeBoost && S.activeBoost.id===b.id && (b.days===0 || daysBetween(todayStr(), S.activeBoost.until)>=0);
     const blocked = S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0;
     const instantUsedToday = b.id==='instant' && S.instantUsedDate===todayStr();
+    const dailyUsed = b.daily && S.bonus90Date===todayStr();
     let action;
     if(active) action = `<span class="boost-note">Активен ${b.days?`до ${S.activeBoost.until}`:'✓'}</span>`;
-    else if(instantUsedToday) action = `<span class="boost-note">Уже использован сегодня</span>`;
+    else if(instantUsedToday || dailyUsed) action = `<span class="boost-note">Уже использован сегодня</span>`;
     else action = `<button class="btn btn-gold" ${S.coins<b.price||blocked?'disabled':''} onclick="buyBoost('${b.id}')">Купить · ${b.price} 🪙</button>`;
     return `<div class="item ${active?'boost-active':''}">
       <h3>${b.name}</h3><div class="desc">${b.desc}</div>
@@ -519,11 +570,11 @@ function renderShop(){
   const p1 = nextLevelPrice(), p5 = levelPackPrice(S.level);
   $('tab-levels').innerHTML = `
     <div class="item"><h3>Следующий уровень (${S.level+1})</h3>
-      <div class="desc">Цена = 50 × текущий уровень. Каждый уровень даёт +1% к базовой награде дня. Куплено опыта на ${S.lvlProgress}% — докупается в разделе «Разное».</div>
+      <div class="desc">Цена зависит от тира: Новичок — 50, Копатель — 100, Накопитель — 150, Монетный барон — 200, Легенда RED — 250. Каждый уровень даёт +1% к базовой награде дня. Куплено опыта на ${S.lvlProgress}%.</div>
       <div class="price">${p1} монет</div>
       <button class="btn btn-gold" ${S.coins<p1?'disabled':''} onclick="buyLevel()">Купить</button></div>
     <div class="item"><h3>Пачка +5 уровней</h3>
-      <div class="desc">Уровни ${S.level+1}–${S.level+5} со скидкой 10%. После покупки тиры пересчитываются — можно допрыгнуть до нового титула.</div>
+      <div class="desc">5 уровней одной покупкой по цене вашего тира + 100 монет. После покупки тиры пересчитываются — можно допрыгнуть до нового титула.</div>
       <div class="price">${p5} монет</div>
       <button class="btn btn-gold" ${S.coins<p5?'disabled':''} onclick="buyLevelPack()">Купить пачку</button></div>`;
 
@@ -626,6 +677,7 @@ function buyBoost(id){
   const otherActive = S.activeBoost && S.activeBoost.id==='x2' && daysBetween(todayStr(), S.activeBoost.until)>=0;
   if(otherActive) { toast('Сначала дождитесь окончания активного буста.'); return; }
   if(id==='instant' && S.instantUsedDate===todayStr()) return;
+  if(id==='bonus90' && S.bonus90Date===todayStr()) return;
   if(id==='instant'){
     // забрать награду завтрашнего дня прямо сейчас, серия идёт как обычно
     const nextCD = cycleDay(S.streak+1);
@@ -639,8 +691,8 @@ function buyBoost(id){
   }
   if(id==='bonus90'){
     S.coins -= b.price;
-    S.coins += 90; save(); render(); flyCoinText('+90');
-    toast('💰 Бонус зачислен: +90 монет!');
+    S.coins += 90; S.bonus90Date = todayStr(); save(); render(); flyCoinText('+90');
+    toast('💰 Бонус зачислен: +90 монет! Завтра можно снова.');
     return;
   }
   S.coins -= b.price;
