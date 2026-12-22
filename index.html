@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>REDcoin — ежедневный кликер</title>
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e01931">
+<link rel="apple-touch-icon" href="favicon.png">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -21,6 +24,18 @@
   .userbox{display:flex; align-items:center; gap:12px;}
   .coin-chip{background:linear-gradient(135deg,#3a2a05,#221a04); border:1px solid var(--gold-dark); color:var(--gold); font-weight:700; padding:6px 12px; border-radius:20px; font-size:15px; white-space:nowrap;}
   .lvl-chip{background:var(--panel2); border:1px solid #33333d; padding:6px 12px; border-radius:20px; font-size:13px; color:var(--muted); white-space:nowrap;}
+  .badge-pill{font-size:12.5px; padding:5px 12px; border-radius:16px; background:var(--panel2); border:1px solid #33333d; display:inline-block; color:var(--text);}
+  .stats-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;}
+  .stat{background:var(--panel2); border:1px solid #2c2c35; border-radius:12px; padding:12px; text-align:center;}
+  .stat small{display:block; color:var(--muted); font-size:12px; margin-bottom:4px;}
+  .stat b{font-size:17px;}
+  .lbrow{display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:10px; background:var(--panel2); margin-bottom:6px;}
+  .lbrow.me{border:1px solid var(--gold);}
+  .lbpos{color:var(--muted); font-weight:700; width:38px; flex-shrink:0;}
+  .lbrow .lbava{width:30px; height:30px; font-size:14px; flex-shrink:0;}
+  .lbname{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600;}
+  .lbname small{display:block; color:var(--muted); font-weight:400; font-size:12px;}
+  .lbcoins{color:var(--gold); font-weight:700; white-space:nowrap;}
   .avatar{width:34px; height:34px; border-radius:50%; background:var(--red); display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; flex-shrink:0;}
   main{max-width:720px; margin:0 auto; padding:24px 16px 60px;}
   .tier-tag{color:var(--gold); font-weight:600; font-size:13px;}
@@ -53,6 +68,13 @@
   .coin.legend{background:radial-gradient(circle at 35% 30%,#d9a6ff 0%,#8a2be2 45%,#5a1a96 80%,#2c0a4d 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.4); box-shadow:0 0 0 10px rgba(150,80,255,.18),0 0 55px rgba(150,80,255,.4),0 18px 40px rgba(0,0,0,.6);}
   .coin.ny{background:radial-gradient(circle at 35% 30%,#ffffff 0%,#a5e8c0 40%,#1f7a4d 75%,#0d4a2e 100%); color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.35); box-shadow:0 0 0 10px rgba(120,220,160,.15),0 0 55px rgba(120,220,160,.35),0 18px 40px rgba(0,0,0,.6);}
   .coin.ny::after{content:'❄'; position:absolute; top:14px; right:20px; font-size:22px; color:#fff; opacity:.85;}
+  .stat-row{display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-bottom:1px solid #26262e; font-size:14px;}
+  .stat-row span{color:var(--muted);}
+  .lb-row{display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-bottom:1px solid #26262e; font-size:14px;}
+  .lb-row.me{color:var(--gold); font-weight:700;}
+  .lb-tag{color:var(--muted); font-size:12px;}
+  .fall-coin{position:fixed; top:-40px; opacity:.3; pointer-events:none; z-index:-1; animation:fall linear forwards;}
+  @keyframes fall{to{transform:translateY(112vh) rotate(300deg);}}
   .inp{padding:12px; border-radius:10px; border:1px solid #3a3a44; background:var(--panel2); color:var(--text); font-size:15px;}
   .coin-sub{display:block; font-size:13px; font-weight:800; letter-spacing:2px; margin-top:2px; color:#ffe98a;}
   .coin .coin-face{position:relative; z-index:2; pointer-events:none;}
@@ -147,7 +169,9 @@
   <div class="userbox" id="userbox" hidden>
     <div class="coin-chip"><span class="mini-coin"></span> <span id="coinsTop">0</span></div>
     <div class="lvl-chip">Ур. <b id="lvlTop">1</b> · <span class="tier-tag" id="tierTop">Новичок</span></div>
+    <div class="lvl-chip" id="streakBadgeChip" hidden></div>
     <div class="smiley-chip" id="smileyEl" hidden></div>
+    <span class="badge-pill" id="hdrBadges" hidden></span>
     <div class="avatar" id="avatar">R</div>
   </div>
 </header>
@@ -221,6 +245,24 @@
       <input id="promoInput" class="inp" placeholder="Введите промокод" maxlength="30" style="flex:1; min-width:180px;">
       <button class="btn btn-red" onclick="applyPromo()">Активировать</button>
     </div>
+  </div>
+
+  <div class="panel">
+    <h2>👤 Профиль</h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+      <input id="profName" class="inp" placeholder="Имя" maxlength="30" style="flex:1; min-width:140px;">
+      <input id="profUser" class="inp" placeholder="юзернейм (без @)" maxlength="15" style="flex:1; min-width:140px;">
+      <button class="btn btn-red" onclick="saveProfile()">Сохранить</button>
+    </div>
+    <div id="statsGrid"></div>
+    <div class="tiers" id="badgesRow" style="margin-top:10px;"></div>
+    <button class="btn btn-ghost" id="installBtn" onclick="installApp()" hidden style="margin-top:12px;">📲 Установить приложение</button>
+  </div>
+
+  <div class="panel">
+    <h2>🏆 Лидерборд</h2>
+    <button class="btn btn-gold" id="lbBtn" onclick="loadLeaderboard()">Показать топ-20</button>
+    <div id="lbList" style="margin-top:12px;"></div>
   </div>
 
   <div class="panel" style="text-align:center;">
@@ -345,12 +387,82 @@ function applyPromo(){
   if(!p){ toast('❌ Неверный промокод.'); return; }
   S.promos[code] = todayStr();
   if(p.type==='infinite'){ S.infinite = true; S.coins = Math.max(S.coins||0, 1000000000); }
-  if(p.type==='coins'){ S.coins += p.amount; }
+  if(p.type==='coins'){ S.coins += p.amount; S.totalEarned = (S.totalEarned||0)+p.amount; }
   if(p.type==='skins'){ SKINS.forEach(s=>{ if(!S.skins.includes(s.id)) S.skins.push(s.id); }); }
   save(); render(); $('promoInput').value='';
   toast('🎉 ' + p.text);
 }
 document.getElementById('promoInput').addEventListener('keydown', e=>{ if(e.key==='Enter') applyPromo(); });
+
+/* ---------- профиль, значки, лидерборд, PWA ---------- */
+function esc(s){ return (s||'').toString().replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function renderProfile(){
+  const sg=$('statsGrid'); if(!sg) return;
+  const fav = Object.keys(S.skinDays||{}).sort((a,b)=>(S.skinDays[b]||0)-(S.skinDays[a]||0))[0];
+  const favName = fav ? ((SKINS.find(x=>x.id===fav)||{}).name || '—') : '—';
+  sg.innerHTML = `<div class="stats-grid">
+    <div class="stat"><small>Всего заработано</small><b>${S.infinite?'∞':(S.totalEarned||0).toLocaleString('ru-RU')}</b></div>
+    <div class="stat"><small>Дней сыграно</small><b>${S.daysPlayed||0}</b></div>
+    <div class="stat"><small>Лучший цикл</small><b>${S.bestCycle||0}</b></div>
+    <div class="stat"><small>Любимый скин</small><b>${esc(favName)}</b></div>
+  </div>`;
+  const bs = [];
+  if((S.streak||0)>=7) bs.push('🔥 серия 7+');
+  if((S.streak||0)>=30) bs.push('🏅 серия 30+');
+  if((S.streak||0)>=100) bs.push('👑 серия 100+');
+  const br=$('badgesRow');
+  br.innerHTML = bs.length ? bs.map(b=>`<span class="badge-pill">${b}</span>`).join('') : '<span style="color:var(--muted); font-size:13px;">Значки за серию: 🔥 7 дней · 🏅 30 дней · 👑 100 дней</span>';
+  const ib=$('installBtn'); if(ib) ib.hidden = !_pwaPrompt;
+}
+async function saveProfile(){
+  const n = ($('profName').value||'').trim();
+  let u = ($('profUser').value||'').trim().replace(/^@/,'').toLowerCase();
+  if(n.length<2){ toast('Имя: минимум 2 символа.'); return; }
+  if(u && !/^[a-z0-9_]{3,15}$/.test(u)){ toast('Юзернейм: латиница, цифры и _, от 3 до 15 символов.'); return; }
+  if(FB_ENABLED && fbUid && u){
+    try{
+      const q = await firebase.firestore().collection('users').where('username','==',u).limit(1).get();
+      if(!q.empty && q.docs[0].id !== fbUid){ toast('Юзернейм @'+u+' уже занят.'); return; }
+    }catch(e){}
+  }
+  S.name = n; S.username = u||'';
+  save(); render();
+  toast('✅ Профиль сохранён!');
+}
+async function loadLeaderboard(){
+  const lb=$('lbList');
+  if(!FB_ENABLED){ lb.innerHTML='<div style="color:var(--muted); font-size:14px;">Лидерборд работает после входа через Google.</div>'; return; }
+  lb.innerHTML='<div style="color:var(--muted); font-size:14px;">Загружаю…</div>';
+  try{
+    const snap = await firebase.firestore().collection('leaderboard').orderBy('score','desc').limit(20).get();
+    if(snap.empty){ lb.innerHTML='<div style="color:var(--muted); font-size:14px;">Пока пусто — позовите друзей!</div>'; return; }
+    lb.innerHTML = snap.docs.map(function(d,i){
+      const r = d.data();
+      const me = d.id===fbUid;
+      const coins = r.infinite ? '∞' : (r.coins||0).toLocaleString('ru-RU');
+      const uname = (r.username||r.name||'R').trim()[0].toUpperCase();
+      return `<div class="lbrow ${me?'me':''}"><span class="lbpos">#${i+1}</span><div class="avatar lbava">${esc(uname)}</div><div class="lbname">${esc(r.username ? '@'+r.username : (r.name||'Игрок'))}<small>${esc(tierOf(r.level||1))} · ур. ${r.level||1}</small></div><span class="lbcoins">${coins} 🪙</span></div>`;
+    }).join('');
+  }catch(e){
+    console.warn(e);
+    lb.innerHTML='<div style="color:var(--muted); font-size:14px;">Не удалось загрузить топ. Проверьте правила Firestore (нужно разрешить чтение) — скажите Алисе.</div>';
+  }
+}
+let _pwaPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault(); _pwaPrompt = e;
+  const ib=$('installBtn'); if(ib) ib.hidden = false;
+});
+function installApp(){
+  if(!_pwaPrompt){ toast('Установка недоступна: возможно, уже установлено или браузер не поддерживает.'); return; }
+  _pwaPrompt.prompt();
+  _pwaPrompt.userChoice.then(function(res){
+    if(res && res.outcome==='accepted') toast('🎉 REDcoin установлен!');
+    _pwaPrompt = null;
+    const ib=$('installBtn'); if(ib) ib.hidden = true;
+  });
+}
+if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
 
 /* ==== НАСТРОЙКА НАСТОЯЩЕГО ВХОДА (Firebase) =========================
    1. Зайдите на console.firebase.google.com → «Добавить проект».
@@ -391,10 +503,23 @@ function save(){
   if(FB_ENABLED && fbUid){
     clearTimeout(fbTimer);
     fbTimer = setTimeout(function(){
-      firebase.firestore().collection('users').doc(fbUid).set(S, {merge:true})
+      const db = firebase.firestore();
+      db.collection('users').doc(fbUid).set(S, {merge:true})
         .catch(function(e){ console.warn('save error', e); });
+      db.collection('leaderboard').doc(fbUid).set({
+        uid: fbUid, name: S.name || 'Игрок', username: S.username || '',
+        coins: S.coins, level: S.level, streak: S.streak,
+        score: (S.infinite ? 1000000000 : (S.coins||0)) + (S.level||1)*1000 + (S.streak||0)*5,
+        infinite: !!S.infinite, updated: Date.now()
+      }, {merge:true})
+        .catch(function(e){ console.warn('lb save error', e); });
     }, 600);
   }
+}
+function gain(n){
+  if(S.infinite){ return; }
+  S.coins += n;
+  S.totalEarned = (S.totalEarned||0) + n;
 }
 
 function cycleDay(streak){ return ((streak-1) % 100) + 1; }
@@ -437,6 +562,10 @@ function norm(){
   if(S.infinite===undefined) S.infinite=false;
   if(S.bonus90Date===undefined) S.bonus90Date=null;
   if(S.infinite) S.coins = Math.max(S.coins||0, 1000000000);
+  if(S.totalEarned===undefined) S.totalEarned=0;
+  if(S.daysPlayed===undefined) S.daysPlayed=0;
+  if(S.skinDays===undefined) S.skinDays={};
+  if(S.username===undefined) S.username='';
 }
 
 /* ---------- рендер ---------- */
@@ -463,6 +592,16 @@ function render(){
   document.body.classList.toggle('theme-red', S.theme==='red');
   document.body.classList.toggle('theme-space', S.theme==='space');
   document.body.classList.toggle('theme-ny', S.theme==='ny');
+  const hb = [];
+  if((S.streak||0)>=7) hb.push('🔥');
+  if((S.streak||0)>=30) hb.push('🏅');
+  if((S.streak||0)>=100) hb.push('👑');
+  const hbEl = $('hdrBadges');
+  if(hb.length){ hbEl.hidden=false; hbEl.textContent=hb.join(''); } else hbEl.hidden=true;
+  const pn=$('profName'), pu=$('profUser');
+  if(pn && document.activeElement!==pn) pn.value = S.name||'';
+  if(pu && document.activeElement!==pu) pu.value = S.username||'';
+  renderProfile();
   if(S.smiley && S.smiley.until > Date.now()){ $('smileyEl').hidden=false; $('smileyEl').textContent=S.smiley.emoji; } else { $('smileyEl').hidden=true; }
   const gg = gamesState();
   const gDone = (gg.coin?1:0)+(gg.guess?1:0)+(gg.color?1:0);
@@ -642,11 +781,13 @@ function claim(){
     else S.dayBonus = null;
   }
   S.coins += r;
-
-  // достижение дня 50 цикла → скин «Сотка»
+  S.totalEarned = (S.totalEarned||0)+r;
   const cd = cycleDay(S.streak);
   if(cd>=50 && !S.skins.includes('sotka')){ S.skins.push('sotka'); toast('🏆 Достижение: открыт скин «Сотка»!'); }
   if(S.bestCycle===undefined || cd>S.bestCycle) S.bestCycle=cd;
+  if(S.daysPlayedDate !== todayStr()){ S.daysPlayed = (S.daysPlayed||0)+1; S.daysPlayedDate = todayStr(); }
+  S.skinDays = S.skinDays||{};
+  S.skinDays[S.skin] = (S.skinDays[S.skin]||0)+1;
 
   save(); render();
   $('coinBtn').classList.add('pop');
@@ -682,7 +823,7 @@ function buyBoost(id){
     // забрать награду завтрашнего дня прямо сейчас, серия идёт как обычно
     const nextCD = cycleDay(S.streak+1);
     let r = Math.round((nextCD===1?20:nextCD) * levelBonus());
-    S.coins += r; S.instantUsedDate = todayStr();
+    S.coins += r; S.totalEarned = (S.totalEarned||0)+r; S.instantUsedDate = todayStr();
     if(nextCD>=50 && !S.skins.includes('sotka')) S.skins.push('sotka');
     if((S.bestCycle||0)<nextCD) S.bestCycle=nextCD;
     save(); render(); flyCoinText('+'+r);
@@ -752,7 +893,7 @@ function spinResult(){
   ];
   let roll = Math.random()*100, pick = prizes[0];
   for(const p of prizes){ if(roll < p.w){ pick = p; break; } roll -= p.w; }
-  S.coins += pick.v; save(); render();
+  S.coins += pick.v; S.totalEarned = (S.totalEarned||0)+pick.v; save(); render();
   flyCoinText('+'+pick.v);
   wheel.textContent = pick.v===100 ? '🎊' : '🪙';
   $('spinResult').innerHTML = `Выпало <b>+${pick.v} монет!</b>`;
@@ -851,7 +992,7 @@ function gameWin(game, amount){
   const g = gamesState();
   if(g[game]) return;
   g[game] = true;
-  S.coins += amount; save(); render();
+  S.coins += amount; S.totalEarned = (S.totalEarned||0)+amount; save(); render();
   if(S.clickFx) sparks();
   flyCoinText('+'+amount);
   window._shareText = `Я выполнил испытание дня в REDcoin: +${amount} монет! Присоединяйся: https://redcoin-official.github.io/redcoin/`;
@@ -1035,7 +1176,7 @@ function updateBonusTimer(){
 }
 function claimTimeBonus(){
   if(!S.timeBonusEnd || Date.now() < S.timeBonusEnd) return;
-  S.coins += 20;
+  S.coins += 20; S.totalEarned = (S.totalEarned||0)+20;
   S.timeBonusDate = todayStr();
   S.timeBonusEnd = null;
   save(); render();
