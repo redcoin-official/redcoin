@@ -36,7 +36,7 @@
   .lbname{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600;}
   .lbname small{display:block; color:var(--muted); font-weight:400; font-size:12px;}
   .lbcoins{color:var(--gold); font-weight:700; white-space:nowrap;}
-  .avatar{width:34px; height:34px; border-radius:50%; background:var(--red); display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; flex-shrink:0;}
+  .avatar{width:34px; height:34px; border-radius:50%; background:var(--red); display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; flex-shrink:0; cursor:pointer;}
   main{max-width:720px; margin:0 auto; padding:24px 16px 60px;}
   .tier-tag{color:var(--gold); font-weight:600; font-size:13px;}
   /* ---- монетка ---- */
@@ -172,7 +172,7 @@
     <div class="lvl-chip" id="streakBadgeChip" hidden></div>
     <div class="smiley-chip" id="smileyEl" hidden></div>
     <span class="badge-pill" id="hdrBadges" hidden></span>
-    <div class="avatar" id="avatar">R</div>
+    <div class="avatar" id="avatar" onclick="openProfile()" title="Профиль">R</div>
   </div>
 </header>
 
@@ -248,18 +248,6 @@
   </div>
 
   <div class="panel">
-    <h2>👤 Профиль</h2>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-      <input id="profName" class="inp" placeholder="Имя" maxlength="30" style="flex:1; min-width:140px;">
-      <input id="profUser" class="inp" placeholder="юзернейм (без @)" maxlength="15" style="flex:1; min-width:140px;">
-      <button class="btn btn-red" onclick="saveProfile()">Сохранить</button>
-    </div>
-    <div id="statsGrid"></div>
-    <div class="tiers" id="badgesRow" style="margin-top:10px;"></div>
-    <button class="btn btn-ghost" id="installBtn" onclick="installApp()" hidden style="margin-top:12px;">📲 Установить приложение</button>
-  </div>
-
-  <div class="panel">
     <h2>🏆 Лидерборд</h2>
     <button class="btn btn-gold" id="lbBtn" onclick="loadLeaderboard()">Показать топ-20</button>
     <div id="lbList" style="margin-top:12px;"></div>
@@ -303,6 +291,21 @@
     <h3 id="gameTitle">🎯 Испытание дня</h3>
     <div id="gameBody"></div>
     <button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="closeGame()">Закрыть</button>
+  </div>
+</div>
+
+<!-- модалка профиля -->
+<div class="modal" id="profileModal">
+  <div class="modal-card">
+    <h3>👤 Профиль</h3>
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <input id="profName" class="inp" placeholder="Ник" maxlength="20" style="flex:1;">
+      <button class="btn btn-red" onclick="saveProfile()">Сохранить</button>
+    </div>
+    <div id="statsGrid"></div>
+    <div class="tiers" id="badgesRow" style="margin-top:10px;"></div>
+    <button class="btn btn-ghost" id="installBtn" onclick="installApp()" hidden style="margin-top:12px; width:100%;">📲 Установить приложение</button>
+    <button class="btn btn-red" style="width:100%; margin-top:10px;" onclick="closeProfile()">Готово</button>
   </div>
 </div>
 
@@ -398,6 +401,7 @@ document.getElementById('promoInput').addEventListener('keydown', e=>{ if(e.key=
 function esc(s){ return (s||'').toString().replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function renderProfile(){
   const sg=$('statsGrid'); if(!sg) return;
+  const pn=$('profName'); if(pn && document.activeElement!==pn) pn.value = S.name||'';
   const fav = Object.keys(S.skinDays||{}).sort((a,b)=>(S.skinDays[b]||0)-(S.skinDays[a]||0))[0];
   const favName = fav ? ((SKINS.find(x=>x.id===fav)||{}).name || '—') : '—';
   sg.innerHTML = `<div class="stats-grid">
@@ -414,20 +418,33 @@ function renderProfile(){
   br.innerHTML = bs.length ? bs.map(b=>`<span class="badge-pill">${b}</span>`).join('') : '<span style="color:var(--muted); font-size:13px;">Значки за серию: 🔥 7 дней · 🏅 30 дней · 👑 100 дней</span>';
   const ib=$('installBtn'); if(ib) ib.hidden = !_pwaPrompt;
 }
+function genNick(){ return 'игрок_' + Math.floor(10000 + Math.random()*89999); }
 async function saveProfile(){
   const n = ($('profName').value||'').trim();
-  let u = ($('profUser').value||'').trim().replace(/^@/,'').toLowerCase();
-  if(n.length<2){ toast('Имя: минимум 2 символа.'); return; }
-  if(u && !/^[a-z0-9_]{3,15}$/.test(u)){ toast('Юзернейм: латиница, цифры и _, от 3 до 15 символов.'); return; }
-  if(FB_ENABLED && fbUid && u){
+  if(n.length<2){ toast('Ник: минимум 2 символа.'); return; }
+  if(n.length>20){ toast('Ник: не больше 20 символов.'); return; }
+  if(FB_ENABLED && fbUid){
     try{
-      const q = await firebase.firestore().collection('users').where('username','==',u).limit(1).get();
-      if(!q.empty && q.docs[0].id !== fbUid){ toast('Юзернейм @'+u+' уже занят.'); return; }
+      const q = await firebase.firestore().collection('users').where('name','==',n).limit(2).get();
+      if(q.docs.some(d=>d.id!==fbUid)){ toast('Ник «'+n+'» уже занят. Придумайте другой.'); return; }
     }catch(e){}
   }
-  S.name = n; S.username = u||'';
+  S.name = n;
   save(); render();
-  toast('✅ Профиль сохранён!');
+  toast('✅ Ник сохранён!');
+}
+function openProfile(){ renderProfile(); $('profileModal').classList.add('open'); }
+function closeProfile(){ $('profileModal').classList.remove('open'); }
+async function ensureName(){
+  if(!FB_ENABLED || !fbUid) return;
+  try{
+    const q = await firebase.firestore().collection('users').where('name','==',S.name||'').limit(2).get();
+    if(q.docs.some(d=>d.id!==fbUid)){
+      S.name = genNick();
+      save(); render();
+      ensureName();
+    }
+  }catch(e){}
 }
 async function loadLeaderboard(){
   const lb=$('lbList');
@@ -440,8 +457,8 @@ async function loadLeaderboard(){
       const r = d.data();
       const me = d.id===fbUid;
       const coins = r.infinite ? '∞' : (r.coins||0).toLocaleString('ru-RU');
-      const uname = (r.username||r.name||'R').trim()[0].toUpperCase();
-      return `<div class="lbrow ${me?'me':''}"><span class="lbpos">#${i+1}</span><div class="avatar lbava">${esc(uname)}</div><div class="lbname">${esc(r.username ? '@'+r.username : (r.name||'Игрок'))}<small>${esc(tierOf(r.level||1))} · ур. ${r.level||1}</small></div><span class="lbcoins">${coins} 🪙</span></div>`;
+      const uname = (r.name||'R').trim()[0].toUpperCase();
+      return `<div class="lbrow ${me?'me':''}"><span class="lbpos">#${i+1}</span><div class="avatar lbava">${esc(uname)}</div><div class="lbname">${esc(r.name||'Игрок')}<small>${esc(tierOf(r.level||1))} · ур. ${r.level||1}</small></div><span class="lbcoins">${coins} 🪙</span></div>`;
     }).join('');
   }catch(e){
     console.warn(e);
@@ -507,7 +524,7 @@ function save(){
       db.collection('users').doc(fbUid).set(S, {merge:true})
         .catch(function(e){ console.warn('save error', e); });
       db.collection('leaderboard').doc(fbUid).set({
-        uid: fbUid, name: S.name || 'Игрок', username: S.username || '',
+        uid: fbUid, name: S.name || 'Игрок',
         coins: S.coins, level: S.level, streak: S.streak,
         score: (S.infinite ? 1000000000 : (S.coins||0)) + (S.level||1)*1000 + (S.streak||0)*5,
         infinite: !!S.infinite, updated: Date.now()
@@ -565,7 +582,7 @@ function norm(){
   if(S.totalEarned===undefined) S.totalEarned=0;
   if(S.daysPlayed===undefined) S.daysPlayed=0;
   if(S.skinDays===undefined) S.skinDays={};
-  if(S.username===undefined) S.username='';
+  if(!S.name) S.name = genNick();
 }
 
 /* ---------- рендер ---------- */
@@ -598,9 +615,8 @@ function render(){
   if((S.streak||0)>=100) hb.push('👑');
   const hbEl = $('hdrBadges');
   if(hb.length){ hbEl.hidden=false; hbEl.textContent=hb.join(''); } else hbEl.hidden=true;
-  const pn=$('profName'), pu=$('profUser');
+  const pn=$('profName');
   if(pn && document.activeElement!==pn) pn.value = S.name||'';
-  if(pu && document.activeElement!==pu) pu.value = S.username||'';
   renderProfile();
   if(S.smiley && S.smiley.until > Date.now()){ $('smileyEl').hidden=false; $('smileyEl').textContent=S.smiley.emoji; } else { $('smileyEl').hidden=true; }
   const gg = gamesState();
@@ -1134,12 +1150,13 @@ async function loginFirestore(user){
       chosen = remote || local;
     }
     if(!chosen){
-      chosen = { name:user.displayName||'Игрок', coins:0, level:1, streak:0, bestCycle:0,
+      chosen = { name:genNick(), coins:0, level:1, streak:0, bestCycle:0,
                  lastClaim:null, skin:'gold', skins:['gold'], activeBoost:null, instantUsedDate:null };
     }
     S = chosen;
     norm();
     save();
+    ensureName();
     $('loginScreen').hidden = true;
     render();
     toast('Добро пожаловать, ' + (S.name||'игрок') + '!');
