@@ -19,7 +19,9 @@
   *{box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',system-ui,sans-serif;}
   body{background:radial-gradient(1200px 600px at 50% -100px,#2a1015 0%,var(--bg) 60%); color:var(--text); min-height:100vh;}
   header{display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid #26262e; background:rgba(13,13,17,.85); position:sticky; top:0; z-index:10; backdrop-filter:blur(6px);}
-  .logo{font-weight:800; font-size:22px; letter-spacing:1px;}
+  .logo{font-weight:800; font-size:22px; letter-spacing:1px; display:flex; align-items:center; gap:10px;}
+  .info-btn{width:30px; height:30px; border-radius:50%; border:1px solid #3a3a44; background:var(--panel2); color:var(--muted); font-size:15px; font-weight:800; cursor:pointer; flex-shrink:0; transition:all .15s ease;}
+  .info-btn:hover{color:var(--text); border-color:var(--gold);}
   .logo span{color:var(--red);}
   .userbox{display:flex; align-items:center; gap:12px;}
   .coin-chip{background:linear-gradient(135deg,#3a2a05,#221a04); border:1px solid var(--gold-dark); color:var(--gold); font-weight:700; padding:6px 12px; border-radius:20px; font-size:15px; white-space:nowrap;}
@@ -165,7 +167,7 @@
 <body>
 
 <header>
-  <div class="logo">RED<span>coin</span></div>
+  <div class="logo"><button class="info-btn" onclick="openInfo()" title="Что это за сайт?">ⓘ</button>RED<span>coin</span></div>
   <div class="userbox" id="userbox" hidden>
     <div class="coin-chip"><span class="mini-coin"></span> <span id="coinsTop">0</span></div>
     <div class="lvl-chip">Ур. <b id="lvlTop">1</b> · <span class="tier-tag" id="tierTop">Новичок</span></div>
@@ -309,6 +311,30 @@
   </div>
 </div>
 
+<!-- модалка информации о сайте -->
+<div class="modal" id="infoModal">
+  <div class="modal-card">
+    <h3>ⓘ Что такое REDcoin</h3>
+    <div style="color:var(--muted); font-size:14px; line-height:1.6; text-align:left;">
+      <p style="margin-bottom:10px; color:var(--text); font-weight:700;">🪙 Один клик в день — и REDcoin твой!</p>
+      <p style="margin-bottom:8px;">Это игра для подписчиков канала <b style="color:var(--red);">RED_official</b>. Каждый день заходишь и нажимаешь на большую монетку — за это капают REDcoin'ы 🪙 Пропустишь день — награду не получишь!</p>
+      <p style="margin-bottom:8px;"><b style="color:var(--text);">🔥 Серия — твой главный козырь.</b> Первый клик даёт 20 монет, а дальше награда растёт с каждым днём серии: 1, 2, 3… и так до 100! Но если пропустить день — серия обнуляется и всё начинается заново 😱 Спасение серии стоит 50 монет — она сохранится, а награды не потеряются.</p>
+      <p style="margin-bottom:8px;"><b style="color:var(--text);">📈 Качай уровни — получай больше.</b> Каждый уровень добавляет +1% ко всем наградам. Тиры: 🌱 Новичок (1–9) → ⛏ Копатель (10–19) → 📦 Накопитель (20–29) → 👑 Монетный барон (30–49) → 💜 Легенда RED (50+). Твой титул виден всем в профиле и лидерборде!</p>
+      <p style="margin-bottom:8px;"><b style="color:var(--text);">🛒 Магазин — тут самое интересное:</b><br>
+      🎨 <b>Скины</b> — меняй внешний вид монеты (за 50 дней цикла откроется секретный скин!);<br>
+      ⚡ <b>Ускорители</b> — ×2 награда, +90 монет и мгновенный день;<br>
+      🎰 <b>Ежедневный спин</b> — крути рулетку и выигрывай до 100 монет;<br>
+      🎯 <b>Испытания дня</b> — 3 мини-игры каждый день: поймай монету, угадай число, выбери цвет;<br>
+      ✨ <b>Темы</b> — Красная, Космическая и Новогодняя с гирляндами.</p>
+      <p style="margin-bottom:8px;"><b style="color:var(--text);">⏰ Бонус за время на сайте.</b> Проведи на сайте 2 минуты — и забери ещё +20 монет. Раз в день.</p>
+      <p style="margin-bottom:8px;"><b style="color:var(--text);">🏆 Обгони всех!</b> В лидерборде топ-20 игроков по монетам и уровню. Прогресс хранится в облаке — не потеряется даже со сменой телефона! Соревнуйся с друзьями и поднимайся выше.</p>
+      <p style="margin-bottom:10px;"><b style="color:var(--text);">🎁 Промокоды</b> прячутся в канале RED_official — подпишись и не пропусти бесплатные монеты! На телефоне можно нажать «📲 Установить приложение» — REDcoin будет как настоящая игра с иконкой на рабочем столе.</p>
+      <p style="color:var(--text); font-weight:700; background:var(--panel2); border-radius:10px; padding:10px; border:1px solid #33333d;">💡 <b>Суть сайта проста:</b> зайди, кликни монетку, забери награду — и возвращайся завтра, чтобы серия росла, а вместе с ней и твоё богатство! 🚀</p>
+    </div>
+    <button class="btn btn-red" style="width:100%; margin-top:14px;" onclick="closeInfo()">Понятно!</button>
+  </div>
+</div>
+
 <script>
 /* ================== GOOGLE AUTH ==================
    Для реального входа через Google:
@@ -435,6 +461,8 @@ async function saveProfile(){
 }
 function openProfile(){ renderProfile(); $('profileModal').classList.add('open'); }
 function closeProfile(){ $('profileModal').classList.remove('open'); }
+function openInfo(){ $('infoModal').classList.add('open'); }
+function closeInfo(){ $('infoModal').classList.remove('open'); }
 async function ensureName(){
   if(!FB_ENABLED || !fbUid) return;
   try{
